@@ -1,39 +1,43 @@
 #[derive(Debug, Clone)]
 struct NoEvento {
     descricao: String,
-    proximo: Option<Box<NoEvento>>,
+    proximo: Option<usize>,
 }
 
+/// Lista simplesmente encadeada implementada por índices de arena.
+/// Mantém início e fim, permitindo acrescentar eventos em O(1), sem ponteiros inseguros.
 #[derive(Debug, Clone, Default)]
 pub struct Historico {
-    inicio: Option<Box<NoEvento>>,
-    tamanho: usize,
+    nos: Vec<NoEvento>,
+    inicio: Option<usize>,
+    fim: Option<usize>,
 }
 
 impl Historico {
     pub fn novo() -> Self { Self::default() }
 
-    // Lista simplesmente encadeada própria. A inserção percorre até o último nó.
     pub fn adicionar(&mut self, descricao: impl Into<String>) {
-        let novo = Box::new(NoEvento { descricao: descricao.into(), proximo: None });
-        let mut atual = &mut self.inicio;
-        while let Some(no) = atual { atual = &mut no.proximo; }
-        *atual = Some(novo);
-        self.tamanho += 1;
+        let indice = self.nos.len();
+        self.nos.push(NoEvento { descricao: descricao.into(), proximo: None });
+        match self.fim {
+            Some(ultimo) => self.nos[ultimo].proximo = Some(indice),
+            None => self.inicio = Some(indice),
+        }
+        self.fim = Some(indice);
     }
 
-    pub fn tamanho(&self) -> usize { self.tamanho }
-    pub fn vazio(&self) -> bool { self.tamanho == 0 }
-
-    pub fn iter(&self) -> Iter<'_> { Iter { atual: self.inicio.as_deref() } }
+    pub fn tamanho(&self) -> usize { self.nos.len() }
+    pub fn vazio(&self) -> bool { self.nos.is_empty() }
+    pub fn iter(&self) -> Iter<'_> { Iter { historico: self, proximo: self.inicio } }
 }
 
-pub struct Iter<'a> { atual: Option<&'a NoEvento> }
+pub struct Iter<'a> { historico: &'a Historico, proximo: Option<usize> }
 impl<'a> Iterator for Iter<'a> {
     type Item = &'a str;
     fn next(&mut self) -> Option<Self::Item> {
-        let no = self.atual?;
-        self.atual = no.proximo.as_deref();
+        let indice = self.proximo?;
+        let no = &self.historico.nos[indice];
+        self.proximo = no.proximo;
         Some(&no.descricao)
     }
 }
