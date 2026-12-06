@@ -81,7 +81,8 @@ impl Sistema {
     }
 
     pub fn desfazer(&mut self) -> bool {
-        let Some(acao) = self.pilha_alteracoes.desempilhar() else { return false; };
+        // Só remove a ação da pilha depois de confirmar que ela ainda pode ser revertida.
+        let Some(acao) = self.pilha_alteracoes.topo().cloned() else { return false; };
         match acao {
             Alteracao::Categoria { id, anterior, nova } => {
                 let Some(c) = self.registros.buscar_mut(id) else { return false; };
@@ -97,6 +98,7 @@ impl Sistema {
                 self.heap_prioridade.reconstruir(&self.registros);
             }
         }
+        self.pilha_alteracoes.desempilhar();
         true
     }
 
