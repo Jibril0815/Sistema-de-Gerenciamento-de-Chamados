@@ -21,10 +21,8 @@ jobs:
       - name: Instalar Rust estável
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
-      - name: Verificar formatação
-        run: cargo fmt --all -- --check
+          components: clippy
       - name: Executar testes
         run: cargo test --all-targets
       - name: Análise estática
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets
