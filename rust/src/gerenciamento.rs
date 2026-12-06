@@ -1,210 +1,126 @@
 use crate::chamado::{Chamado, Status, Prioridade, Categoria};
-use crate::pilha::Pilha;
-use crate::historico;
-use std::collections::{BinaryHeap, HashMap, VecDeque};
+use crate::fila::Fila;
+use crate::hash::TabelaHash;
+use crate::heap::HeapPrioridade;
+use crate::pilha::{Pilha, Alteracao};
 
 pub struct Sistema {
-    fila_triagem: VecDeque<Chamado>,
-    heap_prioridade: BinaryHeap<Chamado>,
-    hash_registros: HashMap<u64, Chamado>,
+    fila_triagem: Fila,
+    heap_prioridade: HeapPrioridade,
+    registros: TabelaHash,
     pilha_alteracoes: Pilha,
     proximo_id: u64,
 }
 
 impl Sistema {
     pub fn novo() -> Self {
-        Sistema {
-            fila_triagem: VecDeque::new(),
-            heap_prioridade: BinaryHeap::new(),
-            hash_registros: HashMap::new(),
-            pilha_alteracoes: Pilha::novo(),
-            proximo_id: 1,
-        }
+        Self { fila_triagem: Fila::nova(), heap_prioridade: HeapPrioridade::novo(),
+            registros: TabelaHash::nova(), pilha_alteracoes: Pilha::nova(), proximo_id: 1 }
     }
 
-    pub fn cadastrar(&mut self, solicitante: &str, titulo: &str, descricao: &str) -> u64 {
-        if solicitante.is_empty() || titulo.is_empty() || descricao.is_empty() {
-            return 0;
-        }
-
+    pub fn cadastrar(&mut self, solicitante: &str, titulo: &str, descricao: &str) -> Option<u64> {
+        if solicitante.trim().is_empty() || titulo.trim().is_empty() || descricao.trim().is_empty() { return None; }
         let id = self.proximo_id;
-
-        let chamado = Chamado::new(
-            id,
-            id,
-            solicitante.to_string(),
-            titulo.to_string(),
-            descricao.to_string(),
-            Status::AguardandoTriagem,
-            Prioridade::Baixa,
-            Categoria::Outros,
-        );
-
-        self.fila_triagem.push_back(chamado.clone());
-
-        self.hash_registros.insert(id, chamado.clone());
-
-        self.heap_prioridade.push(chamado.clone());
-
-        self.pilha_alteracoes.empilhar(chamado.clone());
-        historico::adicionar(&mut self.hash_registros.get_mut(&id).unwrap(), "Chamado cadastrado");
-
-        id
+        let proximo = id.checked_add(1)?;
+        let mut chamado = Chamado::novo(id, id, solicitante, titulo, descricao);
+        chamado.historico.adicionar("Chamado cadastrado.");
+        self.registros.inserir(chamado).ok()?;
+        self.fila_triagem.enfileirar(id);
+        self.proximo_id = proximo;
+        Some(id)
     }
 
     pub fn triar_proximo(&mut self, categoria: Categoria, prioridade: Prioridade) -> Option<u64> {
-        let chamado = self.fila_triagem.pop_front()?;
-
-        let mut c = chamado;
-        c.status = Status::Pendente;
-        c.categoria = categoria;
-        c.prioridade = prioridade;
-
-        self.heap_prioridade.push(c.clone());
-
-        self.hash_registros.insert(c.id, c.clone());
-
-        self.pilha_alteracoes.empilhar(c.clone());
-        historico::adicionar(&mut c, &format!(
-            "Chamado {} triado (Cat: {}, Pri: {})",
-            c.id,
-            crate::chamado::categoria_nome(c.categoria),
-            crate::chamado::prioridade_nome(c.prioridade)
-        ));
-        self.hash_registros.insert(c.id, c);
-
-        Some(c.id)
+        let id = self.fila_triagem.desenfileirar()?;
+        let chamado = self.registros.buscar_mut(id)?;
+        if chamado.status != Status::AguardandoTriagem { return None; }
+        chamado.status = Status::Pendente;
+        chamado.categoria = categoria;
+        chamado.prioridade = prioridade;
+        chamado.historico.adicionar(format!("Triagem concluída: categoria {}, prioridade {}.", chamado.categoria_nome(), chamado.prioridade_nome()));
+        self.heap_prioridade.inserir(id, &self.registros);
+        Some(id)
     }
 
     pub fn iniciar_atendimento(&mut self) -> Option<u64> {
-        let chamado = self.heap_prioridade.pop()?;
-
-        let mut c = chamado;
-        c.status = Status::EmAtendimento;
-
-        self.pilha_alteracoes.empilhar(c.clone());
-        historico::adicionar(&mut c, &format!("Atendimento iniciado ID {}", c.id));
-
-        Some(c.id)
+        let id = self.heap_prioridade.extrair_maximo()?;
+        let chamado = self.registros.buscar_mut(id)?;
+        if chamado.status != Status::Pendente { return None; }
+        chamado.status = Status::EmAtendimento;
+        chamado.historico.adicionar("Atendimento iniciado.");
+        Some(id)
     }
 
     pub fn concluir(&mut self, id: u64) -> bool {
-        let chamado = match self.hash_registros.get(&id) {
-            Some(c) => c.clone(),
-            None => return false,
-        };
-
-        if chamado.status != Status::EmAtendimento {
-            return false;
-        }
-
-        let mut c = chamado;
-        c.status = Status::Concluido;
-
-        self.pilha_alteracoes.empilhar(c.clone());
-        historico::adicionar(&mut c, &format!("Chamado {} concluido", id));
-
-        self.hash_registros.insert(id, c);
-
+        let Some(chamado) = self.registros.buscar_mut(id) else { return false; };
+        if chamado.status != Status::EmAtendimento { return false; }
+        chamado.status = Status::Concluido;
+        chamado.historico.adicionar("Chamado concluído.");
         true
     }
 
-    pub fn alterar_categoria(&mut self, id: u64, nova_categoria: Categoria) -> bool {
-        let chamado = match self.hash_registros.get(&id) {
-            Some(c) => c.clone(),
-            None => return false,
-        };
-
-        if chamado.status != Status::Pendente {
-            return false;
-        }
-
-        self.pilha_alteracoes.empilhar(chamado.clone());
-
-        let mut c = chamado;
-        historico::adicionar(&mut c, &format!(
-            "Categoria alterada de {} para {}",
-            crate::chamado::categoria_nome(c.categoria),
-            crate::chamado::categoria_nome(nova_categoria)
-        ));
-        c.categoria = nova_categoria;
-
-        self.hash_registros.insert(id, c);
-
+    pub fn alterar_categoria(&mut self, id: u64, nova: Categoria) -> bool {
+        let Some(chamado) = self.registros.buscar_mut(id) else { return false; };
+        if chamado.status != Status::Pendente || chamado.categoria == nova { return false; }
+        let anterior = chamado.categoria;
+        chamado.categoria = nova;
+        chamado.historico.adicionar(format!("Categoria alterada de {} para {}.", nome_categoria(anterior), nome_categoria(nova)));
+        self.pilha_alteracoes.empilhar(Alteracao::Categoria { id, anterior, nova });
         true
     }
 
-    pub fn alterar_prioridade(&mut self, id: u64, nova_prioridade: Prioridade) -> bool {
-        let chamado = match self.hash_registros.get(&id) {
-            Some(c) => c.clone(),
-            None => return false,
-        };
-
-        if chamado.status != Status::Pendente {
-            return false;
-        }
-
-        self.pilha_alteracoes.empilhar(chamado.clone());
-
-        let mut temp_vec = Vec::new();
-
-        while let Some(mut c) = self.heap_prioridade.pop() {
-            if c.id != id {
-                temp_vec.push(c);
-            } else {
-                historico::adicionar(&mut c, &format!(
-                    "Prioridade alterada de {} para {}",
-                    crate::chamado::prioridade_nome(c.prioridade),
-                    crate::chamado::prioridade_nome(nova_prioridade)
-                ));
-                c.prioridade = nova_prioridade;
-                temp_vec.push(c);
-            }
-        }
-
-        for c in temp_vec {
-            self.heap_prioridade.push(c);
-        }
-
-        let mut c_hash = self.hash_registros.get(&id).unwrap().clone();
-        c_hash.prioridade = nova_prioridade;
-        self.hash_registros.insert(id, c_hash);
-
+    pub fn alterar_prioridade(&mut self, id: u64, nova: Prioridade) -> bool {
+        let Some(chamado) = self.registros.buscar_mut(id) else { return false; };
+        if chamado.status != Status::Pendente || chamado.prioridade == nova { return false; }
+        let anterior = chamado.prioridade;
+        chamado.prioridade = nova;
+        chamado.historico.adicionar(format!("Prioridade alterada de {} para {}.", nome_prioridade(anterior), nome_prioridade(nova)));
+        self.pilha_alteracoes.empilhar(Alteracao::Prioridade { id, anterior, nova });
+        self.heap_prioridade.reconstruir(&self.registros);
         true
     }
 
     pub fn desfazer(&mut self) -> bool {
-        if self.pilha_alteracoes.vazia() {
-            return false;
-        }
-
-        let acao = self.pilha_alteracoes.desempilhar();
+        // Só remove a ação da pilha depois de confirmar que ela ainda pode ser revertida.
+        let Some(acao) = self.pilha_alteracoes.topo().cloned() else { return false; };
         match acao {
-            Some(_) => {
-                println!("Ultima alteracao desfeita.");
-                true
+            Alteracao::Categoria { id, anterior, nova } => {
+                let Some(c) = self.registros.buscar_mut(id) else { return false; };
+                if c.status != Status::Pendente || c.categoria != nova { return false; }
+                c.categoria = anterior;
+                c.historico.adicionar(format!("Desfeito: categoria restaurada para {}.", nome_categoria(anterior)));
             }
-            None => false,
+            Alteracao::Prioridade { id, anterior, nova } => {
+                let Some(c) = self.registros.buscar_mut(id) else { return false; };
+                if c.status != Status::Pendente || c.prioridade != nova { return false; }
+                c.prioridade = anterior;
+                c.historico.adicionar(format!("Desfeito: prioridade restaurada para {}.", nome_prioridade(anterior)));
+                self.heap_prioridade.reconstruir(&self.registros);
+            }
         }
+        self.pilha_alteracoes.desempilhar();
+        true
     }
 
-    pub fn buscar(&self, id: u64) -> Option<&Chamado> {
-        self.hash_registros.get(&id)
+    pub fn buscar(&self, id: u64) -> Option<&Chamado> { self.registros.buscar(id) }
+    pub fn listar_todos(&self) -> Vec<&Chamado> {
+        let mut chamados: Vec<&Chamado> = self.registros.iter().collect();
+        chamados.sort_by_key(|c| c.id);
+        chamados
     }
+    pub fn listar_por_status(&self, status: Status) -> Vec<&Chamado> {
+        self.listar_todos().into_iter().filter(|c| c.status == status).collect()
+    }
+    pub fn listar_pendentes_por_prioridade(&self) -> Vec<&Chamado> {
+        let mut chamados = self.listar_por_status(Status::Pendente);
+        chamados.sort_by(|a, b| b.prioridade.cmp(&a.prioridade).then_with(|| a.ordem_chegada.cmp(&b.ordem_chegada)));
+        chamados
+    }
+}
 
-    pub fn listar_todos(&self) {
-        println!("\n--- Lista Completa de Chamados ---");
-        for (id, chamado) in &self.hash_registros {
-            println!(
-                "#{} | {} | {} | {} | {} | Solicitante: {}",
-                id,
-                chamado.status_nome(),
-                chamado.categoria_nome(),
-                chamado.prioridade_nome(),
-                chamado.titulo,
-                chamado.solicitante
-            );
-        }
-        println!("-----------------------------\n");
-    }
+fn nome_categoria(c: Categoria) -> &'static str {
+    match c { Categoria::Hardware => "Hardware", Categoria::Software => "Software", Categoria::Rede => "Rede", Categoria::Acesso => "Acesso", Categoria::Outros => "Outros" }
+}
+fn nome_prioridade(p: Prioridade) -> &'static str {
+    match p { Prioridade::Baixa => "Baixa", Prioridade::Media => "Média", Prioridade::Alta => "Alta", Prioridade::Critica => "Crítica" }
 }

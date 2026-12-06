@@ -1,240 +1,122 @@
 use crate::gerenciamento::Sistema;
-use crate::chamado::{Status, Prioridade, Categoria};
+use crate::chamado::{Status, Prioridade, Categoria, Chamado};
 use std::io::{self, Write};
 
-fn ler_linha(prompt: &str) -> String {
-    print!("{}", prompt);
-    io::stdout().flush().unwrap();
+fn ler_linha(prompt: &str) -> Option<String> {
+    print!("{prompt}");
+    io::stdout().flush().ok()?;
     let mut entrada = String::new();
-    io::stdin().read_line(&mut entrada).expect("Falha ao ler entrada");
-    entrada.trim().to_string()
+    if io::stdin().read_line(&mut entrada).ok()? == 0 { return None; }
+    Some(entrada.trim().to_owned())
 }
-
-fn ler_numero_u64(prompt: &str) -> Option<u64> {
-    let linha = ler_linha(prompt);
-    linha.trim().parse::<u64>().ok()
+fn ler_u64(prompt: &str) -> Option<u64> { ler_linha(prompt)?.parse().ok() }
+fn ler_escolha(prompt: &str, max: u32) -> Option<u32> {
+    let valor: u32 = ler_linha(prompt)?.parse().ok()?;
+    (valor <= max).then_some(valor)
 }
-
-fn ler_escolha_u32(prompt: &str, max: u32) -> Option<u32> {
-    let linha = ler_linha(prompt);
-    let valor: u32 = linha.trim().parse().ok()?;
-    if valor <= max {
-        Some(valor)
-    } else {
-        None
-    }
+fn ler_categoria() -> Option<Categoria> {
+    Some(match ler_escolha("Categoria (0 Hardware, 1 Software, 2 Rede, 3 Acesso, 4 Outros): ", 4)? {
+        0 => Categoria::Hardware, 1 => Categoria::Software, 2 => Categoria::Rede,
+        3 => Categoria::Acesso, _ => Categoria::Outros,
+    })
+}
+fn ler_prioridade() -> Option<Prioridade> {
+    Some(match ler_escolha("Prioridade (0 Baixa, 1 Média, 2 Alta, 3 Crítica): ", 3)? {
+        0 => Prioridade::Baixa, 1 => Prioridade::Media, 2 => Prioridade::Alta, _ => Prioridade::Critica,
+    })
+}
+fn exibir(chamado: &Chamado) {
+    println!("#{} | {} | {} | {} | {} | Solicitante: {}",
+        chamado.id, chamado.status_nome(), chamado.categoria_nome(),
+        chamado.prioridade_nome(), chamado.titulo, chamado.solicitante);
+}
+fn exibir_lista(chamados: Vec<&Chamado>, titulo: &str) {
+    println!("\n--- {titulo} ---");
+    if chamados.is_empty() { println!("Nenhum chamado encontrado."); }
+    for chamado in chamados { exibir(chamado); }
+    println!("------------------------------");
 }
 
 pub fn interface_executar(sistema: &mut Sistema) {
     loop {
-        println!(
-            "\n=== GERENCIAMENTO DE CHAMADOS ===\n\
-             1 Cadastrar\n\
-             2 Listar aguardando triagem\n\
-             3 Triar proximo\n\
-             4 Listar pendentes (prioridade)\n\
-             5 Iniciar proximo atendimento\n\
-             6 Listar em atendimento\n\
-             7 Concluir chamado\n\
-             8 Consultar por ID\n\
-             9 Historico\n\
-             10 Alterar categoria\n\
-             11 Alterar prioridade\n\
-             12 Desfazer alteracao\n\
-             13 Listar todos\n\
-             0 Sair"
-        );
-
-        let opcao = match ler_escolha_u32("Opcao: ", 13) {
-            Some(o) => o,
-            None => {
-                println!("Entrada invalida.");
-                continue;
-            }
-        };
-
-        if opcao == 0 {
-            println!("Encerrando sistema...");
-            break;
-        }
-
+        println!("\n=== GERENCIAMENTO DE CHAMADOS ===
+1 Cadastrar
+2 Listar aguardando triagem
+3 Triar próximo
+4 Listar pendentes (prioridade)
+5 Iniciar próximo atendimento
+6 Listar em atendimento
+7 Concluir chamado
+8 Consultar por ID
+9 Histórico
+10 Alterar categoria
+11 Alterar prioridade
+12 Desfazer alteração
+13 Listar todos
+0 Sair");
+        let Some(opcao) = ler_escolha("Opção: ", 13) else { println!("Entrada inválida."); continue; };
         match opcao {
+            0 => { println!("Encerrando sistema..."); break; }
             1 => {
-                let solicitante = ler_linha("Solicitante: ");
-                let titulo = ler_linha("Titulo: ");
-                let descricao = ler_linha("Descricao: ");
-
-                if solicitante.is_empty() || titulo.is_empty() || descricao.is_empty() {
-                    println!("Dados invalidos.");
-                    continue;
-                }
-
-                let id = sistema.cadastrar(&solicitante, &titulo, &descricao);
-                if id > 0 {
-                    println!("Chamado cadastrado. ID: {}", id);
-                } else {
-                    println!("Falha ao cadastrar.");
+                let Some(nome) = ler_linha("Solicitante: ") else { break; };
+                let Some(titulo) = ler_linha("Título: ") else { break; };
+                let Some(descricao) = ler_linha("Descrição: ") else { break; };
+                match sistema.cadastrar(&nome, &titulo, &descricao) {
+                    Some(id) => println!("Chamado cadastrado. ID: {id}"),
+                    None => println!("Dados inválidos ou limite de identificadores atingido."),
                 }
             }
-            2 => {
-                // Listar aguardando triagem
-                sistema.listar_todos();
-            }
-            3 => {
-                println!("Categoria (0 Hardware, 1 Software, 2 Rede, 3 Acesso, 4 Outros): ");
-                let cat = match ler_escolha_u32("", 4) {
-                    Some(c) => match c {
-                        0 => Categoria::Hardware,
-                        1 => Categoria::Software,
-                        2 => Categoria::Rede,
-                        3 => Categoria::Acesso,
-                        _ => Categoria::Outros,
-                    },
-                    None => {
-                        println!("Entrada invalida.");
-                        continue;
+            2 => exibir_lista(sistema.listar_por_status(Status::AguardandoTriagem), "Aguardando triagem"),
+            3 => match (ler_categoria(), ler_prioridade()) {
+                (Some(cat), Some(pri)) => match sistema.triar_proximo(cat, pri) {
+                    Some(id) => println!("Chamado {id} triado com sucesso."),
+                    None => println!("Não há chamados aguardando triagem."),
+                },
+                _ => println!("Categoria ou prioridade inválida."),
+            },
+            4 => exibir_lista(sistema.listar_pendentes_por_prioridade(), "Chamados pendentes por prioridade"),
+            5 => match sistema.iniciar_atendimento() {
+                Some(id) => println!("Atendimento iniciado para o chamado {id}."),
+                None => println!("Não há chamados pendentes."),
+            },
+            6 => exibir_lista(sistema.listar_por_status(Status::EmAtendimento), "Em atendimento"),
+            7 => match ler_u64("ID: ") {
+                Some(id) if sistema.concluir(id) => println!("Chamado {id} concluído."),
+                Some(_) => println!("Não foi possível concluir: confira o ID e o status."),
+                None => println!("ID inválido."),
+            },
+            8 => match ler_u64("ID: ") {
+                Some(id) => match sistema.buscar(id) {
+                    Some(c) => { println!("\nID: {}\nStatus: {}\nCategoria: {}\nPrioridade: {}\nSolicitante: {}\nTítulo: {}\nDescrição: {}",
+                        c.id, c.status_nome(), c.categoria_nome(), c.prioridade_nome(), c.solicitante, c.titulo, c.descricao); }
+                    None => println!("Chamado não encontrado."),
+                },
+                None => println!("ID inválido."),
+            },
+            9 => match ler_u64("ID: ") {
+                Some(id) => match sistema.buscar(id) {
+                    Some(c) => {
+                        println!("--- Histórico do chamado {id} ---");
+                        if c.historico.vazio() { println!("Sem histórico."); }
+                        for (i, evento) in c.historico.iter().enumerate() { println!("{}. {}", i + 1, evento); }
                     }
-                };
-
-                println!("Prioridade (0 Baixa, 1 Media, 2 Alta, 3 Critica): ");
-                let pri = match ler_escolha_u32("", 3) {
-                    Some(p) => match p {
-                        0 => Prioridade::Baixa,
-                        1 => Prioridade::Media,
-                        2 => Prioridade::Alta,
-                        _ => Prioridade::Critica,
-                    },
-                    None => {
-                        println!("Entrada invalida.");
-                        continue;
-                    }
-                };
-
-                match sistema.triar_proximo(cat, pri) {
-                    Some(id) => println!("Chamado {} triado.", id),
-                    None => println!("Nao foi possivel triar."),
-                }
-            }
-            4 => {
-                sistema.listar_todos();
-            }
-            5 => {
-                match sistema.iniciar_atendimento() {
-                    Some(id) => println!("Atendimento iniciado: {}", id),
-                    None => println!("Nao ha chamados pendentes."),
-                }
-            }
-            6 => {
-                sistema.listar_todos();
-            }
-            7 => {
-                match ler_numero_u64("ID: ") {
-                    Some(id) => {
-                        if sistema.concluir(id) {
-                            println!("Chamado {} concluido.", id);
-                        } else {
-                            println!("Nao foi possivel concluir.");
-                        }
-                    }
-                    None => println!("ID invalido."),
-                }
-            }
-            8 => {
-                match ler_numero_u64("ID: ") {
-                    Some(id) => {
-                        if let Some(c) = sistema.buscar(id) {
-                            println!(
-                                "\nID: {}\nStatus: {}\nCategoria: {}\nPrioridade: {}\n\
-                                 Solicitante: {}\nTitulo: {}\nDescricao: {}",
-                                c.id, c.status_nome(), c.categoria_nome(), c.prioridade_nome(),
-                                c.solicitante, c.titulo, c.descricao
-                            );
-                        } else {
-                            println!("Chamado nao encontrado.");
-                        }
-                    }
-                    None => println!("ID invalido."),
-                }
-            }
-            9 => {
-                match ler_numero_u64("ID: ") {
-                    Some(id) => {
-                        if let Some(c) = sistema.buscar(id) {
-                            println!("--- Historico do Chamado {} ---", id);
-                            if c.historico.is_empty() {
-                                println!("Sem historico.");
-                            } else {
-                                for (i, evento) in c.historico.iter().enumerate() {
-                                    println!("{}. {}", i + 1, evento);
-                                }
-                            }
-                        } else {
-                            println!("Chamado nao encontrado.");
-                        }
-                    }
-                    None => println!("ID invalido."),
-                }
-            }
-            10 => {
-                match ler_numero_u64("ID: ") {
-                    Some(id) => {
-                        println!("Nova categoria (0-4): ");
-                        match ler_escolha_u32("", 4) {
-                            Some(cat) => {
-                                let categoria = match cat {
-                                    0 => Categoria::Hardware,
-                                    1 => Categoria::Software,
-                                    2 => Categoria::Rede,
-                                    3 => Categoria::Acesso,
-                                    _ => Categoria::Outros,
-                                };
-                                if sistema.alterar_categoria(id, categoria) {
-                                    println!("Categoria atualizada.");
-                                } else {
-                                    println!("Alteracao nao realizada.");
-                                }
-                            }
-                            None => println!("Entrada invalida."),
-                        }
-                    }
-                    None => println!("ID invalido."),
-                }
-            }
-            11 => {
-                match ler_numero_u64("ID: ") {
-                    Some(id) => {
-                        println!("Nova prioridade (0-3): ");
-                        match ler_escolha_u32("", 3) {
-                            Some(pri) => {
-                                let prioridade = match pri {
-                                    0 => Prioridade::Baixa,
-                                    1 => Prioridade::Media,
-                                    2 => Prioridade::Alta,
-                                    _ => Prioridade::Critica,
-                                };
-                                if sistema.alterar_prioridade(id, prioridade) {
-                                    println!("Prioridade atualizada.");
-                                } else {
-                                    println!("Alteracao nao realizada.");
-                                }
-                            }
-                            None => println!("Entrada invalida."),
-                        }
-                    }
-                    None => println!("ID invalido."),
-                }
-            }
-            12 => {
-                if sistema.desfazer() {
-                    println!("Ultima alteracao desfeita.");
-                } else {
-                    println!("Nao ha alteracao reversivel.");
-                }
-            }
-            13 => {
-                sistema.listar_todos();
-            }
-            _ => println!("Opcao invalida!"),
+                    None => println!("Chamado não encontrado."),
+                },
+                None => println!("ID inválido."),
+            },
+            10 => match (ler_u64("ID: "), ler_categoria()) {
+                (Some(id), Some(cat)) if sistema.alterar_categoria(id, cat) => println!("Categoria atualizada."),
+                (Some(_), Some(_)) => println!("Alteração não realizada. Somente chamados pendentes podem ser alterados."),
+                _ => println!("ID ou categoria inválida."),
+            },
+            11 => match (ler_u64("ID: "), ler_prioridade()) {
+                (Some(id), Some(pri)) if sistema.alterar_prioridade(id, pri) => println!("Prioridade atualizada."),
+                (Some(_), Some(_)) => println!("Alteração não realizada. Somente chamados pendentes podem ser alterados."),
+                _ => println!("ID ou prioridade inválida."),
+            },
+            12 => if sistema.desfazer() { println!("Última alteração administrativa desfeita."); } else { println!("Não há alteração reversível."); },
+            13 => exibir_lista(sistema.listar_todos(), "Todos os chamados"),
+            _ => println!("Opção inválida."),
         }
     }
 }

@@ -1,13 +1,6 @@
-mod chamado;
-mod fila;
-mod pilha;
-mod heap;
-mod hash;
-mod historico;
-mod gerenciamento;
-mod interface;
+use sistema_chamados_rust::{gerenciamento::Sistema, interface::interface_executar};
 
 fn main() {
-    let mut sistema = gerenciamento::Sistema::novo();
-    interface::interface_executar(&mut sistema);
+    let mut sistema = Sistema::novo();
+    interface_executar(&mut sistema);
 }
