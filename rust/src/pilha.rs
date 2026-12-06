@@ -1,39 +1,19 @@
-use crate::chamado::Chamado;
+use crate::chamado::{Categoria, Prioridade};
 
-/// Estrutura da Pilha (LIFO - Last In, First Out)
-/// Usada para gerenciar alterações administrativas reversíveis (desfazer).
-pub struct Pilha {
-    dados: Vec<Chamado>,
+#[derive(Debug, Clone)]
+pub enum Alteracao {
+    Categoria { id: u64, anterior: Categoria, nova: Categoria },
+    Prioridade { id: u64, anterior: Prioridade, nova: Prioridade },
 }
 
+/// Pilha LIFO manual de alterações administrativas reversíveis.
+#[derive(Default)]
+pub struct Pilha { dados: Vec<Alteracao> }
 impl Pilha {
-    /// Cria uma nova pilha vazia
-    pub fn novo() -> Self {
-        Pilha { dados: Vec::new() }
-    }
-
-    /// Empilha um chamado no topo da pilha
-    pub fn empilhar(&mut self, chamado: Chamado) {
-        self.dados.push(chamado);
-    }
-
-    /// Remove e retorna o chamado do topo da pilha
-    pub fn desempilhar(&mut self) -> Option<Chamado> {
-        self.dados.pop()
-    }
-
-    /// Retorna uma referência ao chamado do topo sem removê-lo
-    pub fn topo(&self) -> Option<&Chamado> {
-        self.dados.last()
-    }
-
-    /// Verifica se a pilha está vazia
-    pub fn vazia(&self) -> bool {
-        self.dados.is_empty()
-    }
-
-    /// Retorna o número de elementos na pilha
-    pub fn tamanho(&self) -> usize {
-        self.dados.len()
-    }
+    pub fn nova() -> Self { Self::default() }
+    pub fn empilhar(&mut self, acao: Alteracao) { self.dados.push(acao); }
+    pub fn desempilhar(&mut self) -> Option<Alteracao> { self.dados.pop() }
+    pub fn topo(&self) -> Option<&Alteracao> { self.dados.last() }
+    pub fn vazia(&self) -> bool { self.dados.is_empty() }
+    pub fn tamanho(&self) -> usize { self.dados.len() }
 }

@@ -1,32 +1,26 @@
-use std::collections::VecDeque;
-use crate::chamado::Chamado; 
-
-struct Fila {
-    dados: VecDeque<Chamado>,
+/// Fila FIFO manual que armazena somente IDs; os registros ficam na tabela hash.
+#[derive(Debug, Default)]
+pub struct Fila {
+    dados: Vec<u64>,
+    inicio: usize,
 }
 
 impl Fila {
-    fn novo() -> Self {
-        Fila { dados: VecDeque::new() }
-    }// Construtor: cria uma fila vazia
-
-    fn enfileirar(&mut self, chamado: Chamado) {
-        self.dados.push_back(chamado);
-    }// Insere um chamado no final da fila 
-
-    fn desenfileirar(&mut self) -> Option<Chamado> {
-        self.dados.pop_front()
-    }// Remove e retorna o chamado no início da fila, se houver algum
-
-    fn frente (&self) -> Option<&Chamado> {
-        self.dados.front()
-    }// Retorna uma referência ao chamado no início da fila, sem removê-lo
-
-    fn tamanho(&self) -> usize {
-        self.dados.len()
-    }// Retorna o número de chamados na fila
-
-    fn verificar_fila (&self) -> bool {
-        self.dados.is_empty()
-    }// Verifica se a fila está vazia
+    pub fn nova() -> Self { Self::default() }
+    pub fn enfileirar(&mut self, id: u64) { self.dados.push(id); }
+    pub fn desenfileirar(&mut self) -> Option<u64> {
+        if self.inicio >= self.dados.len() { return None; }
+        let id = self.dados[self.inicio];
+        self.inicio += 1;
+        // Compactação ocasional evita remover do início a cada operação.
+        if self.inicio >= 64 && self.inicio * 2 >= self.dados.len() {
+            self.dados.drain(0..self.inicio);
+            self.inicio = 0;
+        }
+        Some(id)
+    }
+    pub fn frente(&self) -> Option<u64> { self.dados.get(self.inicio).copied() }
+    pub fn tamanho(&self) -> usize { self.dados.len().saturating_sub(self.inicio) }
+    pub fn vazia(&self) -> bool { self.tamanho() == 0 }
+    pub fn ids(&self) -> impl Iterator<Item = u64> + '_ { self.dados[self.inicio..].iter().copied() }
 }
