@@ -39,7 +39,7 @@ jobs:
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
-          update: false
+          update: true
           install: mingw-w64-ucrt-x86_64-gcc make mingw-w64-ucrt-x86_64-python
       - name: Compilar aplicação e benchmark
         run: make all bench
