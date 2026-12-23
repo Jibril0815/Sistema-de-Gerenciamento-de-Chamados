@@ -1,46 +1,50 @@
 # Casos de teste do sistema
 
-Este documento define os cenários funcionais que devem ser executados nas implementações C e Rust. Os testes automatizados ficam em `c/tests/testes.c` e `rust/tests/testes.rs`; os casos abaixo também orientam a validação manual da interface.
+Este documento define os cenários funcionais para as duas implementações. Os testes de lógica ficam em `c/tests/testes.c` e `rust/tests/testes.rs`; os testes da CLI ficam em `tests/testes_interface.py`.
 
-## Regras para execução
+## Regras de execução
 
-- Executar os mesmos cenários e dados nas duas linguagens.
+- Repetir os mesmos dados e cenários em C e Rust.
 - Reinicializar o sistema entre cenários independentes.
-- Registrar aprovação/reprovação, linguagem, compilador e versão, sistema operacional e commit testado.
-- Não usar resultados de execução instrumentada por sanitizadores como resultados de benchmark.
-- A execução de desempenho deve seguir `docs/metodologia.md`, com pelo menos dez repetições por cenário.
+- Registrar sistema operacional, compilador, versão e commit testado.
+- Não usar execuções instrumentadas por sanitizadores como medições de desempenho.
+- Executar todos os testes funcionais antes dos benchmarks.
+- Os benchmarks devem ter no mínimo dez repetições por operação e tamanho.
 
 ## Casos funcionais
 
-| ID | Cenário | Procedimento | Resultado esperado |
+| ID | Cenário | Resultado esperado | Cobertura automatizada |
 |---|---|---|---|
-| CT01 | Cadastro válido | Cadastrar chamado com solicitante, título e descrição preenchidos. | Chamado criado com ID único, status aguardando triagem e evento inicial no histórico. |
-| CT02 | Cadastro inválido | Tentar cadastrar com um ou mais campos vazios ou contendo apenas espaços. | Cadastro recusado; nenhum registro parcial deve permanecer. |
-| CT03 | Ordem da triagem | Cadastrar três chamados e realizar triagem sequencial. | Os chamados são triados na ordem de chegada. |
-| CT04 | Prioridade | Triar chamados com prioridades diferentes. | A prioridade crítica é atendida antes de alta, média e baixa. |
-| CT05 | Desempate | Triar dois chamados com a mesma prioridade. | O chamado que chegou primeiro é atendido primeiro. |
-| CT06 | Transições de status | Tentar concluir antes do atendimento; depois iniciar e concluir. | Transição inválida recusada; fluxo válido termina em concluído. |
-| CT07 | Consulta | Consultar ID existente e inexistente. | Registro correto retornado; ID inexistente informado sem alterar o sistema. |
-| CT08 | Histórico | Consultar histórico após cadastro, triagem, início e conclusão. | Eventos aparecem na ordem em que ocorreram. |
-| CT09 | Alteração administrativa | Alterar categoria e prioridade de chamado pendente. | Valores atualizados e eventos adicionados ao histórico. |
-| CT10 | Restrição de alteração | Alterar chamado aguardando triagem, em atendimento ou concluído. | Operação recusada. |
-| CT11 | Desfazer | Alterar categoria/prioridade e desfazer. | Última alteração reversível restaurada e registrada no histórico. |
-| CT12 | Ação obsoleta no desfazer | Alterar dois chamados; iniciar atendimento do chamado associado à ação mais recente; desfazer. | A ação obsoleta é descartada e não impede desfazer a alteração anterior ainda válida. |
-| CT13 | Entrada inválida | Informar texto em opção numérica ou número fora do intervalo. | Mensagem de erro, sem corrupção ou alteração de dados. |
-| CT14 | Fim da entrada | Encerrar a entrada padrão (EOF) no menu e em um submenu. | Programa termina de forma controlada, sem loop infinito. |
-| CT15 | Grande volume | Cadastrar e consultar até 10.000 chamados, usando dados equivalentes. | Integridade preservada; operações dentro dos limites definidos nos requisitos não funcionais. |
-| CT16 | Liberação de memória | Executar fluxos com cadastro, triagem, atendimento e encerramento. | Recursos liberados sem erros reportados por AddressSanitizer/UndefinedBehaviorSanitizer ou ferramentas equivalentes. |
+| CT01 | Cadastro válido | ID único, status inicial e evento inicial. | C e Rust |
+| CT02 | Cadastro inválido/vazio | Recusa sem registro parcial. | C e Rust |
+| CT03 | Ordem da triagem | FIFO na fila de triagem. | C e Rust |
+| CT04 | Prioridade | Crítica antes de alta, média e baixa. | C e Rust |
+| CT05 | Desempate | FIFO entre prioridades iguais. | C e Rust |
+| CT06 | Transições | Recusa transições inválidas e permite fluxo válido. | C e Rust |
+| CT07 | Consulta | IDs existentes e inexistentes. | C e Rust |
+| CT08 | Histórico | Eventos na ordem das transições. | C e Rust |
+| CT09 | Alteração administrativa | Categoria/prioridade alteradas e registradas. | C e Rust |
+| CT10 | Restrição de alteração | Só chamados pendentes podem ser alterados. | C e Rust |
+| CT11 | Desfazer | Restaura a última alteração administrativa. | C e Rust |
+| CT12 | Ação obsoleta | Descarta ação irreversível sem bloquear a pilha. | C e Rust |
+| CT13 | Entrada inválida | Rejeita número negativo com espaços, texto em campo numérico e linha excessiva. | Integração CLI C/Rust; validação de domínio unitária |
+| CT14 | EOF no submenu | Encerra sem loop infinito. | Integração CLI C/Rust |
+| CT15 | Grande volume | Cadastro e busca de 10.000 registros. | C e Rust |
+| CT16 | Liberação de memória | Sem erros nos fluxos sob ASan/UBSan. | C; Rust usa propriedade/Drop |
+| CT17 | Colisão e remoção hash | Remove chave em colisão sem afetar vizinha. | C e Rust |
+| CT18 | Desfazer LIFO | Reverte prioridade e categoria na ordem inversa. | C e Rust |
+| CT19 | Limite de campo | Rejeita texto maior que o limite sem truncar silenciosamente. | C e Rust (domínio); CLI C também rejeita linha longa |
 
-## Registro dos resultados
+## Execução
 
-Para cada execução, registrar:
+- C: `cd c && make test`
+- Integração C: `python ../tests/testes_interface.py C` (a partir de `c/`)
+- Rust: `cd rust && cargo test --all-targets`
+- Integração Rust: `python ../tests/testes_interface.py Rust` (a partir de `rust/`)
+- Sanitizadores C: `cd c && make debug`
 
-- Código do caso e linguagem;
-- Resultado (aprovado/reprovado);
-- Quantidade de chamados;
-- Dados e sequência de operações;
-- Sistema operacional, compilador e versão;
-- Hash do commit testado;
-- Observações e mensagem de erro, quando houver.
+## Benchmarks
 
-Os testes funcionais devem ser aprovados antes da coleta de benchmarks. Os resultados medidos devem ser armazenados em `benchmarks/resultados/`, sem preencher arquivos com valores estimados ou não medidos.
+Execute `python3 benchmarks/scripts/benchmark.py` na raiz após os testes funcionais. O script gera os quatro conjuntos de dados determinísticos, compartilha cada arquivo entre C e Rust e mede cadastro, triagem/heap, busca, atualização de prioridade, início e conclusão. Os CSVs bruto e resumo incluem cada repetição, média, mediana, mínimo e máximo. As medições são de tempo de CPU/relógio por região de operação, com preparação fora da região cronometrada.
+
+A coleta de memória deve ser feita separadamente no mesmo ambiente e registrada junto dos resultados; não há consumo de memória inferido ou estimado pelo script. Arquivos de resultados devem conter somente medições efetivamente coletadas.

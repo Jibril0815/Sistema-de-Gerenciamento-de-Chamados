@@ -15,7 +15,7 @@ const char *status_nome(Status v) {
         "Concluido"
     };
 
-    return v <= STATUS_CONCLUIDO ? n[v] : "Desconhecido";
+    return v >= STATUS_TRIAGEM && v <= STATUS_CONCLUIDO ? n[(unsigned) v] : "Desconhecido";
 }
 
 const char *prioridade_nome(Prioridade v) {
@@ -26,7 +26,7 @@ const char *prioridade_nome(Prioridade v) {
         "Critica"
     };
 
-    return v <= PRIORIDADE_CRITICA ? n[v] : "Desconhecida";
+    return v >= PRIORIDADE_BAIXA && v <= PRIORIDADE_CRITICA ? n[(unsigned) v] : "Desconhecida";
 }
 
 const char *categoria_nome(Categoria v) {
@@ -38,7 +38,7 @@ const char *categoria_nome(Categoria v) {
         "Outros"
     };
 
-    return v <= CAT_OUTROS ? n[v] : "Desconhecida";
+    return v >= CAT_HARDWARE && v <= CAT_OUTROS ? n[(unsigned) v] : "Desconhecida";
 }
 
 static bool texto_valido(const char *texto, size_t limite) {

@@ -104,3 +104,45 @@ fn nao_permite_transicoes_invalidas_ou_dados_vazios() {
     assert!(!s.alterar_categoria(id, Categoria::Software));
     assert_eq!(s.iniciar_atendimento(), None);
 }
+
+
+#[test]
+fn colisao_hash_deterministica_e_remocao_preserva_vizinho() {
+    let mut hash = TabelaHash::nova();
+    assert!(hash.inserir(Chamado::novo(1, 1, "A", "A", "D")).is_ok());
+    assert!(hash.inserir(Chamado::novo(17, 17, "B", "B", "D")).is_ok());
+    assert!(hash.remover(17).is_some());
+    assert!(hash.buscar(1).is_some());
+    assert!(hash.buscar(17).is_none());
+    assert_eq!(hash.tamanho(), 1);
+}
+
+#[test]
+fn desfazer_varias_alteracoes_respeita_lifo_e_historico() {
+    let mut s = Sistema::novo();
+    let id = s.cadastrar("  Ana  ", "Título", "Descrição").unwrap();
+    assert_eq!(s.buscar(id).unwrap().solicitante, "  Ana  ");
+    assert_eq!(s.triar_proximo(Categoria::Rede, Prioridade::Baixa), Some(id));
+    assert!(s.alterar_categoria(id, Categoria::Hardware));
+    assert!(s.alterar_prioridade(id, Prioridade::Alta));
+    assert!(s.desfazer());
+    assert_eq!(s.buscar(id).unwrap().prioridade, Prioridade::Baixa);
+    assert!(s.desfazer());
+    assert_eq!(s.buscar(id).unwrap().categoria, Categoria::Rede);
+    assert!(!s.desfazer());
+    assert!(s.buscar(999_999).is_none());
+    assert!(s.buscar(id).unwrap().historico.tamanho() >= 6);
+}
+
+#[test]
+fn cadastro_e_consulta_de_dez_mil_registros() {
+    let mut s = Sistema::novo();
+    for i in 0..10_000 {
+        let nome = format!("Solicitante-{i}");
+        let titulo = format!("Chamado-{i}");
+        assert!(s.cadastrar(&nome, &titulo, "Teste de volume").is_some());
+    }
+    assert_eq!(s.listar_todos().len(), 10_000);
+    for id in 1..=10_000 { assert!(s.buscar(id).is_some()); }
+    assert!(s.buscar(10_001).is_none());
+}

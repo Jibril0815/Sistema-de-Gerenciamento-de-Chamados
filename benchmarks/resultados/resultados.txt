@@ -1,0 +1,1 @@
+Nenhuma medição foi coletada ainda. Execute benchmarks/scripts/benchmark.py após aprovação dos testes funcionais. Os CSVs conterão medições reais por operação; não inserir estimativas.

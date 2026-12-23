@@ -1,0 +1,1 @@
+Datasets gerados deterministicamente pelo script benchmark.py com semente 20261223 e tamanhos 1000, 5000, 10000 e 50000. O formato é delimitado por ponto e vírgula, sem cabeçalho, e é compartilhado pelas versões C e Rust.

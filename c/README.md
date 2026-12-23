@@ -1,18 +1,16 @@
-# Implementacao em C
+# Implementação em C
 
-Implementacao modular do sistema de gerenciamento de chamados, conforme os requisitos do repositorio.
+Implementação modular do sistema de gerenciamento de chamados.
 
-## Estruturas utilizadas
+## Estruturas
 
-- Fila FIFO encadeada: chamados aguardando triagem.
-- Heap binario maximo: chamados pendentes, ordenados por prioridade e, em empate, pela ordem de chegada.
-- Tabela hash com encadeamento: acesso aos chamados por ID.
-- Lista encadeada: historico de eventos de cada chamado.
-- Pilha: desfazer a ultima alteracao administrativa ainda reversivel.
+- Fila FIFO encadeada para triagem.
+- Heap binário máximo para prioridade e ordem de chegada.
+- Tabela hash com encadeamento para busca por ID.
+- Lista encadeada para histórico.
+- Pilha para desfazer alterações administrativas reversíveis.
 
-A tabela hash e proprietaria dos registros dos chamados. Fila, heap e pilha mantem ponteiros para esses registros; portanto, os chamados nao sao duplicados.
-
-## Compilar e executar
+## Compilar, executar e testar
 
 Requer compilador C11 e GNU Make:
 
@@ -20,27 +18,26 @@ Requer compilador C11 e GNU Make:
 cd c
 make
 ./build/chamados
-
-# Executar os testes automatizados
 make test
-```
-
-Build de depuracao com AddressSanitizer e UndefinedBehaviorSanitizer:
-
-```sh
+python3 ../tests/testes_interface.py C
 make debug
-# O alvo debug compila e executa os testes com AddressSanitizer e UBSan
-./build/chamados
 ```
 
-Limpar os arquivos gerados:
+O alvo `make debug` compila e executa os testes com AddressSanitizer e UndefinedBehaviorSanitizer. Em Windows, use GCC e Make por MSYS2/MinGW; a CI executa os testes C também em Windows.
+
+## Benchmark
+
+Na raiz do repositório, após os testes funcionais:
 
 ```sh
-make clean
+python3 benchmarks/scripts/benchmark.py
 ```
 
-## Organizacao
+O alvo `make bench` compila o executável de benchmark. Os resultados são comparáveis aos da versão Rust porque ambos leem o mesmo arquivo de dataset e cronometram as mesmas operações.
 
-- `include/`: interfaces e tipos compartilhados.
-- `src/`: implementacoes das estruturas e regras de negocio.
-- `Makefile`: compilacao do programa.
+## Organização
+
+- `include/`: interfaces e tipos.
+- `src/`: estruturas e regras de negócio.
+- `tests/`: testes unitários.
+- `Makefile`: compilação, testes, sanitizadores e benchmark.

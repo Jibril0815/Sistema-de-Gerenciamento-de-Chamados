@@ -7,11 +7,13 @@ LDLIBS ?=
 BUILD_DIR := build
 APP := $(BUILD_DIR)/chamados
 TEST_BIN := $(BUILD_DIR)/testes
+BENCH_BIN := $(BUILD_DIR)/benchmark
+BENCH_SOURCE := ../benchmarks/c/benchmark.c
 LIB_SOURCES := $(filter-out src/main.c src/interface.c,$(wildcard src/*.c))
 APP_SOURCES := $(wildcard src/*.c)
 TEST_SOURCE := tests/testes.c
 
-.PHONY: all test debug clean
+.PHONY: all test debug bench clean
 
 all: $(APP)
 
@@ -26,6 +28,11 @@ $(TEST_BIN): $(TEST_SOURCE) $(LIB_SOURCES) | $(BUILD_DIR)
 
 test: $(TEST_BIN)
 	./$(TEST_BIN)
+
+$(BENCH_BIN): $(BENCH_SOURCE) $(LIB_SOURCES) | $(BUILD_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(BENCH_SOURCE) $(LIB_SOURCES) $(LDLIBS)
+
+bench: $(BENCH_BIN)
 
 debug:
 	$(MAKE) clean

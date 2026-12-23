@@ -2,23 +2,13 @@ name: CI C e Rust
 
 on:
   push:
-    paths:
-      - "c/**"
-      - "rust/**"
-      - "tests/**"
-      - "docs/**"
-      - "README.md"
-      - ".github/workflows/**"
+    paths: ["c/**", "rust/**", "tests/**", "docs/**", "README.md", "benchmarks/**", ".github/workflows/**"]
   pull_request:
-    paths:
-      - "c/**"
-      - "rust/**"
-      - "tests/**"
-      - ".github/workflows/**"
+    paths: ["c/**", "rust/**", "tests/**", "docs/**", "README.md", "benchmarks/**", ".github/workflows/**"]
 
 jobs:
-  c:
-    name: Testes C (C11)
+  c-linux:
+    name: Testes C11 (Linux)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -27,16 +17,42 @@ jobs:
       - uses: actions/checkout@v4
       - name: Instalar compilador e Make
         run: sudo apt-get update && sudo apt-get install -y build-essential
-      - name: Compilar aplicação
-        run: make
-      - name: Executar testes automatizados
+      - name: Compilar aplicação e benchmark
+        run: make all bench
+      - name: Testes unitários C
         run: make test
-      - name: Verificar build com sanitizadores
+      - name: Testes de integração da interface
+        run: python3 ../tests/testes_interface.py C
+      - name: Testes com sanitizadores
         run: make debug
 
+  c-windows:
+    name: Testes C11 (Windows / MSYS2)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: c
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar GCC, Make e Python
+        uses: msys2/setup-msys2@v2
+        with:
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc make mingw-w64-ucrt-x86_64-python
+      - name: Compilar aplicação e benchmark
+        run: make all bench
+      - name: Testes unitários C
+        run: make test
+      - name: Testes de integração da interface
+        run: python ../tests/testes_interface.py C
+
   rust:
-    name: Testes Rust
-    runs-on: ubuntu-latest
+    name: Testes Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     defaults:
       run:
         working-directory: rust
@@ -45,8 +61,12 @@ jobs:
       - name: Instalar Rust estável
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy, rustfmt
+          components: clippy
+      - name: Compilar aplicação e benchmark
+        run: cargo build --all-targets
       - name: Executar testes
         run: cargo test --all-targets
       - name: Análise estática
         run: cargo clippy --all-targets
+      - name: Testes de integração da interface
+        run: python ../tests/testes_interface.py Rust

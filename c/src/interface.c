@@ -1,6 +1,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,24 +9,24 @@
 
 static bool linha(const char *prompt, char *b, size_t n) {
     printf("%s", prompt);
-    // fgets tenta ler uma linha inteira dentro do tamanho informado.
-    if (!fgets(b, (int) n, stdin)) {
-        return false;
-    }
+    if (!b || n < 2 || n > (size_t) INT_MAX || !fgets(b, (int) n, stdin)) return false;
 
-    // Remove o caractere de quebra de linha capturado pelo fgets.
     size_t l = strlen(b);
     if (l && b[l - 1] == '\n') {
-        b[l - 1] = '\0';
-    } else {
-        // Se a entrada foi maior que o vetor, descarta o restante da linha.
-        int ch;
-        while ((ch = getchar()) != '\n' && ch != EOF) {
+        b[--l] = '\0';
+        if (l && b[l - 1] == '\r') b[--l] = '\0';
+    } else if (!feof(stdin)) {
+        int ch = getchar();
+        if (ch == '\r') ch = getchar();
+        if (ch != '\n' && ch != EOF) {
+            while (ch != '\n' && ch != EOF) ch = getchar();
+            b[0] = '\0';
+            return false;
         }
     }
-
     return b[0] != '\0';
-}// Função para ler uma linha de entrada do usuário, armazenando-a em um buffer 
+}
+// Função para ler uma linha de entrada do usuário, armazenando-a em um buffer 
 //  e removendo a quebra de linha. Retorna true se a leitura foi bem-sucedida e 
 //  false caso contrário. Se a entrada for maior que o tamanho do buffer, o restante
 // da linha é descartado.
@@ -33,28 +34,21 @@ static bool linha(const char *prompt, char *b, size_t n) {
 static bool numero(const char *p, uint64_t *v) {
     char b[64];
     char *fim;
+    if (!linha(p, b, sizeof b)) return false;
 
-    // Le uma linha e rejeita diretamente valores negativos.
-    if (!linha(p, b, sizeof b) || b[0] == '-') {
-        return false;
-    }
+    const char *inicio = b;
+    while (isspace((unsigned char) *inicio)) inicio++;
+    if (*inicio == '-' || *inicio == '\0') return false;
 
     errno = 0;
-    // Converte o texto decimal em um valor inteiro sem sinal.
-    unsigned long long x = strtoull(b, &fim, 10);
-
-    // Permite espacos apos o numero, mas nao permite texto adicional.
-    while (isspace((unsigned char) *fim)) {
-        fim++;
-    }
-
-    if (errno || fim == b || *fim) {
-        return false;
-    }
+    unsigned long long x = strtoull(inicio, &fim, 10);
+    while (isspace((unsigned char) *fim)) fim++;
+    if (errno != 0 || fim == inicio || *fim || x > UINT64_MAX) return false;
 
     *v = (uint64_t) x;
     return true;
-}// Função para ler uma linha de entrada do usuário, armazenando-a em um buffer 
+}
+// Função para ler uma linha de entrada do usuário, armazenando-a em um buffer 
 //  e removendo a quebra de linha.
 
 static bool escolha(const char *p, unsigned max, unsigned *v) {

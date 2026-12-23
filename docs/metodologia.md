@@ -110,7 +110,7 @@ Os dados deverão apresentar características equivalentes, incluindo distribui�
 
 Cada cenário de teste deverá ser executado pelo menos 10 vezes em cada linguagem.
 
-Os resultados serão registrados para posterior análise.
+Os resultados serão registrados para posterior análise. O executável de benchmark de cada linguagem prepara os dados antes da região cronometrada e mede separadamente cadastro, triagem/heap, busca por identificador, atualização de prioridade, início de atendimento e conclusão.
 
 Sempre que possível, serão utilizadas as seguintes medidas:
 
@@ -126,7 +126,7 @@ A utilização de múltiplas execuções permitirá reduzir a influência de var
 
 Os resultados serão organizados em tabelas e gráficos para facilitar a comparação.
 
-As informações registradas deverão incluir:
+O script `benchmarks/scripts/benchmark.py` gera datasets determinísticos compartilhados entre as versões, executa no mínimo dez repetições por operação e tamanho e grava `benchmark_raw.csv` e `benchmark_resumo.csv` com média, mediana, mínimo e máximo. Os tempos são registrados em nanossegundos. O consumo de memória deve ser medido separadamente com ferramenta apropriada ao sistema operacional, no mesmo ambiente de execução, e documentado junto aos resultados.\n\nAs informações registradas deverão incluir:
 
 - Linguagem utilizada;
 - Estrutura de dados avaliada;
