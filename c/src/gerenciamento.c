@@ -75,7 +75,10 @@ void sistema_destruir(Sistema *s) {
 
 Chamado *sistema_cadastrar(Sistema *s, const char *sol, const char *tit, const char *desc) {
     // Valida textos vazios e evita ultrapassar o limite do tipo uint64_t.
-    if (!sol || !tit || !desc || !*sol || !*tit || !*desc\n        || s->proximo_id == UINT64_MAX || s->proxima_ordem == UINT64_MAX) {
+    if (!texto_valido(sol, sizeof ((Chamado *) 0)->solicitante)
+        || !texto_valido(tit, sizeof ((Chamado *) 0)->titulo)
+        || !texto_valido(desc, sizeof ((Chamado *) 0)->descricao)
+        || s->proximo_id == UINT64_MAX || s->proxima_ordem == UINT64_MAX) {
         return NULL;
     }
 
