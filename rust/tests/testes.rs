@@ -98,6 +98,7 @@ fn empate_de_prioridade_respeita_ordem_de_chegada() {
 fn nao_permite_transicoes_invalidas_ou_dados_vazios() {
     let mut s = Sistema::novo();
     assert!(s.cadastrar(" ", "Título", "Descrição").is_none());
+    assert!(s.cadastrar(&"X".repeat(96), "Título", "Descrição").is_none());
     let id = s.cadastrar("Ana", "A", "D").unwrap();
     assert!(!s.concluir(id));
     assert!(!s.alterar_categoria(id, Categoria::Software));
