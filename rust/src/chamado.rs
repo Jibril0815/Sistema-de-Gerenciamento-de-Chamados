@@ -27,9 +27,9 @@ impl Chamado {
     pub fn novo(id: u64, ordem_chegada: u64, solicitante: &str, titulo: &str, descricao: &str) -> Self {
         Self {
             id, ordem_chegada,
-            solicitante: solicitante.trim().to_owned(),
-            titulo: titulo.trim().to_owned(),
-            descricao: descricao.trim().to_owned(),
+            solicitante: solicitante.to_owned(),
+            titulo: titulo.to_owned(),
+            descricao: descricao.to_owned(),
             status: Status::AguardandoTriagem,
             prioridade: Prioridade::Baixa,
             categoria: Categoria::Outros,
