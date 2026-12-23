@@ -64,7 +64,7 @@ pub fn interface_executar(sistema: &mut Sistema) {
             println!("Entrada encerrada. Finalizando sistema...");
             break;
         };
-        let Ok(opcao) = texto.parse::<u32>() else {
+        let Ok(opcao) = texto.trim().parse::<u32>() else {
             println!("Entrada inválida.");
             continue;
         };
