@@ -49,15 +49,15 @@ fn prioridade_alterada_reorganiza_heap_e_desfazer_restaura() {
     let mut s = Sistema::novo();
     let a = s.cadastrar("Ana", "A", "D").unwrap();
     let b = s.cadastrar("Bia", "B", "D").unwrap();
-    s.triar_proximo(Categoria::Rede, Prioridade::Baixa);
-    s.triar_proximo(Categoria::Rede, Prioridade::Alta);
+    assert_eq!(s.triar_proximo(Categoria::Rede, Prioridade::Baixa), Some(a));
+    assert_eq!(s.triar_proximo(Categoria::Rede, Prioridade::Alta), Some(b));
     assert!(s.alterar_prioridade(a, Prioridade::Critica));
     assert_eq!(s.iniciar_atendimento(), Some(a));
     assert_eq!(s.buscar(b).unwrap().status, Status::Pendente);
 
     let mut s2 = Sistema::novo();
     let id = s2.cadastrar("Caio", "C", "D").unwrap();
-    s2.triar_proximo(Categoria::Rede, Prioridade::Baixa);
+    assert_eq!(s2.triar_proximo(Categoria::Rede, Prioridade::Baixa), Some(id));
     assert!(s2.alterar_prioridade(id, Prioridade::Critica));
     assert!(s2.desfazer());
     assert_eq!(s2.buscar(id).unwrap().prioridade, Prioridade::Baixa);
@@ -69,8 +69,8 @@ fn desfazer_descarta_acao_obsoleta_sem_bloquear_anteriores() {
     let mut s = Sistema::novo();
     let id_a = s.cadastrar("Ana", "A", "D").unwrap();
     let id_b = s.cadastrar("Bia", "B", "D").unwrap();
-    s.triar_proximo(Categoria::Rede, Prioridade::Baixa);
-    s.triar_proximo(Categoria::Software, Prioridade::Media);
+    assert_eq!(s.triar_proximo(Categoria::Rede, Prioridade::Baixa), Some(id_a));
+    assert_eq!(s.triar_proximo(Categoria::Software, Prioridade::Media), Some(id_b));
 
     assert!(s.alterar_categoria(id_a, Categoria::Hardware));
     assert!(s.alterar_categoria(id_b, Categoria::Acesso));
@@ -88,8 +88,8 @@ fn empate_de_prioridade_respeita_ordem_de_chegada() {
     let mut s = Sistema::novo();
     let primeiro = s.cadastrar("A", "1", "D").unwrap();
     let segundo = s.cadastrar("B", "2", "D").unwrap();
-    s.triar_proximo(Categoria::Rede, Prioridade::Alta);
-    s.triar_proximo(Categoria::Rede, Prioridade::Alta);
+    assert_eq!(s.triar_proximo(Categoria::Rede, Prioridade::Alta), Some(primeiro));
+    assert_eq!(s.triar_proximo(Categoria::Rede, Prioridade::Alta), Some(segundo));
     assert_eq!(s.iniciar_atendimento(), Some(primeiro));
     assert_eq!(s.iniciar_atendimento(), Some(segundo));
 }
