@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <ctype.h>
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,6 +39,18 @@ const char *categoria_nome(Categoria v) {
     };
 
     return v <= CAT_OUTROS ? n[v] : "Desconhecida";
+}
+
+static bool texto_valido(const char *texto, size_t limite) {
+    if (!texto || !*texto || strlen(texto) >= limite) {
+        return false;
+    }
+    for (const unsigned char *p = (const unsigned char *) texto; *p; p++) {
+        if (!isspace(*p)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void sistema_inicializar(Sistema *s) {
@@ -104,7 +117,8 @@ Chamado *sistema_cadastrar(Sistema *s, const char *sol, const char *tit, const c
 
 bool sistema_triar_proximo(Sistema *s, Categoria cat, Prioridade pr) {
     // Enumera somente categorias e prioridades que existem no sistema.
-    if (cat > CAT_OUTROS || pr > PRIORIDADE_CRITICA) {
+    if (cat < CAT_HARDWARE || cat > CAT_OUTROS
+        || pr < PRIORIDADE_BAIXA || pr > PRIORIDADE_CRITICA) {
         return false;
     }
 
