@@ -126,7 +126,11 @@ A utilização de múltiplas execuções permitirá reduzir a influência de var
 
 Os resultados serão organizados em tabelas e gráficos para facilitar a comparação.
 
-O script `benchmarks/scripts/benchmark.py` gera datasets determinísticos compartilhados entre as versões, executa no mínimo dez repetições por operação e tamanho e grava `benchmark_raw.csv` e `benchmark_resumo.csv` com média, mediana, mínimo e máximo por operação. O arquivo bruto mantém o tempo total e a quantidade de operações da amostra. Os tempos são registrados em nanossegundos. O consumo de memória deve ser medido separadamente com ferramenta apropriada ao sistema operacional, no mesmo ambiente de execução, e documentado junto aos resultados.\n\nAs informações registradas deverão incluir:
+O script `benchmarks/scripts/benchmark.py` gera datasets determinísticos compartilhados entre as versões, executa no mínimo dez repetições por operação e tamanho e grava `benchmark_raw.csv` e `benchmark_resumo.csv`. Os tempos são registrados em nanossegundos, com média, mediana, mínimo e máximo por operação. A atualização de prioridade mede até 100 alterações por repetição e reporta o tempo médio por alteração, pois a implementação reordena/reconstrói o heap após cada mudança.
+
+A memória é monitorada com `psutil`, por amostragem do RSS do processo em intervalos de 1 ms. O pico amostrado por linguagem e tamanho é gravado em `benchmark_memoria.csv`; picos muito breves podem não ser capturados. Instale a dependência com `python -m pip install -r benchmarks/requirements.txt`. Não inserir estimativas nem valores não medidos.
+
+As informações registradas deverão incluir:
 
 - Linguagem utilizada;
 - Estrutura de dados avaliada;

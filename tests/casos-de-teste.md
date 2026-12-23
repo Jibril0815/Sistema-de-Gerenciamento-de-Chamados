@@ -45,6 +45,6 @@ Este documento define os cenários funcionais para as duas implementações. Os 
 
 ## Benchmarks
 
-Execute `python3 benchmarks/scripts/benchmark.py` na raiz após os testes funcionais. O script gera os quatro conjuntos de dados determinísticos, compartilha cada arquivo entre C e Rust e mede cadastro, triagem/heap, busca, atualização de prioridade, início e conclusão. Os CSVs bruto e resumo incluem cada repetição, média, mediana, mínimo e máximo. As medições são de tempo de CPU/relógio por região de operação, com preparação fora da região cronometrada.
+Instale a dependência com `python -m pip install -r benchmarks/requirements.txt` e execute `python benchmarks/scripts/benchmark.py` na raiz após os testes funcionais. O script gera os quatro conjuntos de dados determinísticos, compartilha cada arquivo entre C e Rust e mede cadastro, triagem/heap, busca, atualização de prioridade, início e conclusão. Os CSVs bruto e resumo incluem cada repetição, média, mediana, mínimo e máximo. As medições são de tempo de CPU/relógio por região de operação, com preparação fora da região cronometrada.
 
-A coleta de memória deve ser feita separadamente no mesmo ambiente e registrada junto dos resultados; não há consumo de memória inferido ou estimado pelo script. Arquivos de resultados devem conter somente medições efetivamente coletadas.
+O script também amostra o RSS do processo com `psutil` e registra o pico amostrado por linguagem e tamanho em `benchmark_memoria.csv`; picos muito breves podem não ser capturados. Arquivos de resultados devem conter somente medições efetivamente coletadas.

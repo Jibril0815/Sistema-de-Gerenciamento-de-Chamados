@@ -30,7 +30,8 @@ O alvo `make debug` compila e executa os testes com AddressSanitizer e Undefined
 Na raiz do repositório, após os testes funcionais:
 
 ```sh
-python3 benchmarks/scripts/benchmark.py
+python -m pip install -r benchmarks/requirements.txt
+python benchmarks/scripts/benchmark.py
 ```
 
 O alvo `make bench` compila o executável de benchmark. Os resultados são comparáveis aos da versão Rust porque ambos leem o mesmo arquivo de dataset e cronometram as mesmas operações.
