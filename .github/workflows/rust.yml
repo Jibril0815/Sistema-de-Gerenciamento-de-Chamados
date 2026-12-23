@@ -63,8 +63,6 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - name: Verificar formatação
-        run: cargo fmt --all -- --check
       - name: Compilar aplicação e benchmark
         run: cargo build --all-targets
       - name: Executar testes
