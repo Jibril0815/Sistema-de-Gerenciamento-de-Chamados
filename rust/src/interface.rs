@@ -54,7 +54,19 @@ pub fn interface_executar(sistema: &mut Sistema) {
 12 Desfazer alteração
 13 Listar todos
 0 Sair");
-        let Some(opcao) = ler_escolha("Opção: ", 13) else { println!("Entrada inválida."); continue; };
+        // Separa fim de entrada de uma opção digitada incorretamente.
+        let Some(texto) = ler_linha("Opção: ") else {
+            println!("Entrada encerrada. Finalizando sistema...");
+            break;
+        };
+        let Ok(opcao) = texto.parse::<u32>() else {
+            println!("Entrada inválida.");
+            continue;
+        };
+        if opcao > 13 {
+            println!("Opção inválida.");
+            continue;
+        }
         match opcao {
             0 => { println!("Encerrando sistema..."); break; }
             1 => {
@@ -116,7 +128,7 @@ pub fn interface_executar(sistema: &mut Sistema) {
             },
             12 => if sistema.desfazer() { println!("Última alteração administrativa desfeita."); } else { println!("Não há alteração reversível."); },
             13 => exibir_lista(sistema.listar_todos(), "Todos os chamados"),
-            _ => println!("Opção inválida."),
+            _ => unreachable!(),
         }
     }
 }
