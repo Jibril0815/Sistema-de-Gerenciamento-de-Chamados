@@ -1,8 +1,13 @@
+#define _POSIX_C_SOURCE 200809L
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include "gerenciamento.h"
+#include "hash.h"
 
 typedef struct {
     char nome[96];
@@ -12,10 +17,16 @@ typedef struct {
     unsigned prioridade;
 } Dado;
 
-static double agora_ns(void) {
+static uint64_t agora_ns(void) {
+#ifdef _WIN32
+    LARGE_INTEGER contador, frequencia;
+    if (!QueryPerformanceFrequency(&frequencia) || !QueryPerformanceCounter(&contador)) return 0;
+    return (uint64_t)((long double)contador.QuadPart * 1000000000.0L / frequencia.QuadPart);
+#else
     struct timespec t;
-    if (timespec_get(&t, TIME_UTC) != TIME_UTC) return 0.0;
-    return (double)t.tv_sec * 1e9 + (double)t.tv_nsec;
+    if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) return 0;
+    return (uint64_t)t.tv_sec * UINT64_C(1000000000) + (uint64_t)t.tv_nsec;
+#endif
 }
 
 static Dado *ler(const char *caminho, size_t *quantidade) {
@@ -71,8 +82,8 @@ static int preparar(Sistema *s, const Dado *dados, size_t n, bool triar) {
     return 1;
 }
 
-static void registrar(const char *operacao, double inicio, size_t n, size_t operacoes) {
-    printf("%s,%.0f,%zu,%zu\n", operacao, agora_ns() - inicio, n, operacoes);
+static void registrar(const char *operacao, uint64_t inicio, size_t n, size_t operacoes) {
+    printf("%s,%" PRIu64 ",%zu,%zu\n", operacao, agora_ns() - inicio, n, operacoes);
 }
 
 int main(int argc, char **argv) {
@@ -93,7 +104,7 @@ int main(int argc, char **argv) {
     Sistema sistema;
     sistema_inicializar(&sistema);
 
-    double inicio = agora_ns();
+    uint64_t inicio = agora_ns();
     for (size_t i = 0; i < n; i++) {
         if (!sistema_cadastrar(&sistema, dados[i].nome, dados[i].titulo, dados[i].descricao))
             return 3;
@@ -149,6 +160,29 @@ int main(int argc, char **argv) {
 
     free(ids);
     sistema_destruir(&sistema);
+
+    /* Benchmark isolado da tabela hash: alocação fora da região cronometrada. */
+    Hash hash;
+    hash_inicializar(&hash);
+    Chamado **itens = calloc(n, sizeof *itens);
+    if (!itens) { free(dados); return 3; }
+    for (size_t i = 0; i < n; i++) {
+        itens[i] = calloc(1, sizeof *itens[i]);
+        if (!itens[i]) { for (size_t j = 0; j < i; j++) free(itens[j]); free(itens); free(dados); return 3; }
+        itens[i]->id = (uint64_t)i + 1;
+    }
+    inicio = agora_ns();
+    for (size_t i = 0; i < n; i++) if (!hash_inserir(&hash, itens[i])) return 3;
+    registrar("insercao_hash", inicio, n, n);
+    inicio = agora_ns();
+    for (size_t i = 0; i < n; i++) {
+        Chamado *removido = hash_remover(&hash, (uint64_t)i + 1);
+        if (!removido) return 3;
+        free(removido);
+    }
+    registrar("remocao_hash", inicio, n, n);
+    free(itens);
+    hash_destruir(&hash);
     free(dados);
     return 0;
 }
