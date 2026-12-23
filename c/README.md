@@ -20,12 +20,16 @@ Requer compilador C11 e GNU Make:
 cd c
 make
 ./build/chamados
+
+# Executar os testes automatizados
+make test
 ```
 
 Build de depuracao com AddressSanitizer e UndefinedBehaviorSanitizer:
 
 ```sh
 make debug
+# O alvo debug compila e executa os testes com AddressSanitizer e UBSan
 ./build/chamados
 ```
 
