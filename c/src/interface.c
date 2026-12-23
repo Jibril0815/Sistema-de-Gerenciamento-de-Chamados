@@ -127,6 +127,10 @@ void interface_executar(Sistema *s){
         );
 
         if (!escolha("Opcao: ", 13, &op)) {
+            if (feof(stdin)) {
+                puts("Entrada encerrada. Finalizando sistema...");
+                break;
+            }
             puts("Entrada invalida.");
             continue;
         }
