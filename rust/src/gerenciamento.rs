@@ -24,7 +24,10 @@ impl Sistema {
     }
 
     pub fn cadastrar(&mut self, solicitante: &str, titulo: &str, descricao: &str) -> Option<u64> {
-        if solicitante.trim().is_empty() || titulo.trim().is_empty() || descricao.trim().is_empty() {
+        // Os limites em bytes correspondem aos buffers fixos da versão C,
+        // evitando truncamento e mantendo as duas implementações equivalentes.
+        if solicitante.trim().is_empty() || titulo.trim().is_empty() || descricao.trim().is_empty()
+            || solicitante.len() >= 96 || titulo.len() >= 128 || descricao.len() >= 512 {
             return None;
         }
         let id = self.proximo_id;
