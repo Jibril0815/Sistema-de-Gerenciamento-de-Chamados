@@ -27,9 +27,9 @@ $(TEST_BIN): $(TEST_SOURCE) $(LIB_SOURCES) | $(BUILD_DIR)
 test: $(TEST_BIN)
 	./$(TEST_BIN)
 
-debug: CFLAGS := -std=c11 -Wall -Wextra -Wpedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
-debug: LDFLAGS := -fsanitize=address,undefined
-debug: clean all
+debug:
+	$(MAKE) clean
+	$(MAKE) CFLAGS="-std=c11 -Wall -Wextra -Wpedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined" all test
 
 clean:
 	rm -rf $(BUILD_DIR)
