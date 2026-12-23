@@ -62,7 +62,7 @@ void sistema_destruir(Sistema *s) {
 
 Chamado *sistema_cadastrar(Sistema *s, const char *sol, const char *tit, const char *desc) {
     // Valida textos vazios e evita ultrapassar o limite do tipo uint64_t.
-    if (!sol || !tit || !desc || !*sol || !*tit || !*desc || s->proximo_id == UINT64_MAX) {
+    if (!sol || !tit || !desc || !*sol || !*tit || !*desc\n        || s->proximo_id == UINT64_MAX || s->proxima_ordem == UINT64_MAX) {
         return NULL;
     }
 
@@ -81,17 +81,17 @@ Chamado *sistema_cadastrar(Sistema *s, const char *sol, const char *tit, const c
     c->prioridade = PRIORIDADE_BAIXA;
     c->categoria = CAT_OUTROS;
 
-    // O chamado precisa entrar no historico e na fila de triagem.
+    // Prepara o historico e registra o chamado na hash antes de alterar a fila.
+    // Assim, uma falha ao enfileirar pode ser revertida sem remover outro chamado.
     if (!historico_adicionar(c, "Chamado cadastrado")
-        || !fila_enfileirar(&s->triagem, c)) {
+        || !hash_inserir(&s->registros, c)) {
         historico_destruir(c);
         free(c);
         return NULL;
     }
 
-    // Tambem registra o chamado na tabela hash para consultas por ID.
-    if (!hash_inserir(&s->registros, c)) {
-        (void) fila_desenfileirar(&s->triagem);
+    if (!fila_enfileirar(&s->triagem, c)) {
+        (void) hash_remover(&s->registros, c->id);
         historico_destruir(c);
         free(c);
         return NULL;
@@ -187,14 +187,14 @@ static bool alterar(Sistema *s, uint64_t id, bool cat, int valor) {
             return false;
         }
         if (c->categoria == (Categoria) valor) {
-            return true;
+            return false;
         }
     } else {
         if (valor < 0 || valor > PRIORIDADE_CRITICA) {
             return false;
         }
         if (c->prioridade == (Prioridade) valor) {
-            return true;
+            return false;
         }
     }
 
