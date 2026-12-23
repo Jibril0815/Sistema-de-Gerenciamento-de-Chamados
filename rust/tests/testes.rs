@@ -54,7 +54,6 @@ fn prioridade_alterada_reorganiza_heap_e_desfazer_restaura() {
     assert!(s.alterar_prioridade(a, Prioridade::Critica));
     assert_eq!(s.iniciar_atendimento(), Some(a));
     assert_eq!(s.buscar(b).unwrap().status, Status::Pendente);
-
     let mut s2 = Sistema::novo();
     let id = s2.cadastrar("Caio", "C", "D").unwrap();
     assert_eq!(s2.triar_proximo(Categoria::Rede, Prioridade::Baixa), Some(id));
@@ -71,12 +70,9 @@ fn desfazer_descarta_acao_obsoleta_sem_bloquear_anteriores() {
     let id_b = s.cadastrar("Bia", "B", "D").unwrap();
     assert_eq!(s.triar_proximo(Categoria::Rede, Prioridade::Baixa), Some(id_a));
     assert_eq!(s.triar_proximo(Categoria::Software, Prioridade::Media), Some(id_b));
-
     assert!(s.alterar_categoria(id_a, Categoria::Hardware));
     assert!(s.alterar_categoria(id_b, Categoria::Acesso));
-    // A ação mais recente fica obsoleta quando B começa o atendimento.
     assert_eq!(s.iniciar_atendimento(), Some(id_b));
-    // O primeiro desfazer descarta a ação obsoleta de B e reverte a de A.
     assert!(s.desfazer());
     assert_eq!(s.buscar(id_a).unwrap().categoria, Categoria::Rede);
     assert_eq!(s.buscar(id_b).unwrap().categoria, Categoria::Acesso);
@@ -105,15 +101,14 @@ fn nao_permite_transicoes_invalidas_ou_dados_vazios() {
     assert_eq!(s.iniciar_atendimento(), None);
 }
 
-
 #[test]
 fn colisao_hash_deterministica_e_remocao_preserva_vizinho() {
     let mut hash = TabelaHash::nova();
     assert!(hash.inserir(Chamado::novo(1, 1, "A", "A", "D")).is_ok());
-    assert!(hash.inserir(Chamado::novo(17, 17, "B", "B", "D")).is_ok());
-    assert!(hash.remover(17).is_some());
+    assert!(hash.inserir(Chamado::novo(1022, 1022, "B", "B", "D")).is_ok());
+    assert!(hash.remover(1022).is_some());
     assert!(hash.buscar(1).is_some());
-    assert!(hash.buscar(17).is_none());
+    assert!(hash.buscar(1022).is_none());
     assert_eq!(hash.tamanho(), 1);
 }
 
