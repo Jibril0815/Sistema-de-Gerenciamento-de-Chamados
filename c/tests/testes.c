@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include "gerenciamento.h"
 
 static void testar_fluxo_e_prioridade(void) {
@@ -57,6 +58,10 @@ static void testar_validacoes(void) {
     Sistema s;
     sistema_inicializar(&s);
     assert(!sistema_cadastrar(&s, " ", "Título", "Descrição"));
+    char solicitante_longo[97];
+    memset(solicitante_longo, 'X', sizeof solicitante_longo - 1);
+    solicitante_longo[sizeof solicitante_longo - 1] = '\0';
+    assert(!sistema_cadastrar(&s, solicitante_longo, "Título", "Descrição"));
     Chamado *c = sistema_cadastrar(&s, "Ana", "A", "D");
     assert(c);
     assert(!sistema_concluir(&s, c->id));
