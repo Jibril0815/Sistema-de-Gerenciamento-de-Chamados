@@ -46,22 +46,24 @@ def main():
                     raise RuntimeError(f"Saída incompleta: {lang}, N={n}: {proc.stdout}")
                 for r in parsed:
                     rows.append({"linguagem":lang,"quantidade":n,"operacao":r["operacao"],
-                                 "repeticao":rep,"tempo_ns":int(r["tempo_ns"])})
+                                 "repeticao":rep,"tempo_ns":int(r["tempo_ns"]),
+                                 "operacoes":int(r["operacoes"])})
                 print(f"{lang}: N={n}, execução {rep}/{a.repeticoes}")
     raw = outdir / "benchmark_raw.csv"
-    fields = ("linguagem","quantidade","operacao","repeticao","tempo_ns")
+    fields = ("linguagem","quantidade","operacao","repeticao","tempo_ns","operacoes")
     with raw.open("w",newline="",encoding="utf-8") as f:
         w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(rows)
     groups={}
-    for r in rows: groups.setdefault((r["linguagem"],r["quantidade"],r["operacao"]),[]).append(r["tempo_ns"])
+    for r in rows: groups.setdefault((r["linguagem"],r["quantidade"],r["operacao"]),[]).append(r["tempo_ns"] / r["operacoes"])
     summary=outdir/"benchmark_resumo.csv"
-    sf=("linguagem","quantidade","operacao","execucoes","media_ns","mediana_ns","minimo_ns","maximo_ns")
+    sf=("linguagem","quantidade","operacao","execucoes","operacoes_por_execucao","media_ns_por_operacao","mediana_ns_por_operacao","minimo_ns_por_operacao","maximo_ns_por_operacao")
     with summary.open("w",newline="",encoding="utf-8") as f:
         w=csv.DictWriter(f,fieldnames=sf);w.writeheader()
         for (lang,n,op),v in sorted(groups.items()):
             w.writerow({"linguagem":lang,"quantidade":n,"operacao":op,"execucoes":len(v),
-                        "media_ns":f"{statistics.mean(v):.2f}","mediana_ns":f"{statistics.median(v):.2f}",
-                        "minimo_ns":min(v),"maximo_ns":max(v)})
+                        "operacoes_por_execucao":next(x["operacoes"] for x in rows if x["linguagem"]==lang and x["quantidade"]==n and x["operacao"]==op),
+                        "media_ns_por_operacao":f"{statistics.mean(v):.2f}","mediana_ns_por_operacao":f"{statistics.median(v):.2f}",
+                        "minimo_ns_por_operacao":f"{min(v):.2f}","maximo_ns_por_operacao":f"{max(v):.2f}"})
     print(f"Resultados medidos gravados em {raw} e {summary}.")
     return 0
 

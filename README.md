@@ -119,7 +119,9 @@ Antes dos benchmarks, execute os testes funcionais das duas versões:
 
 O fluxo de integração contínua executa compilação, testes unitários e testes de interface em Linux e Windows. Em Linux, também executa os testes C com AddressSanitizer e UndefinedBehaviorSanitizer.
 
-Os procedimentos detalhados estão descritos em [Metodologia](docs/metodologia.md).\n\nPara executar os benchmarks após a aprovação dos testes funcionais, use `python3 benchmarks/scripts/benchmark.py` na raiz. O script compila os executáveis específicos de benchmark, gera datasets determinísticos de 1.000, 5.000, 10.000 e 50.000 chamados e registra pelo menos dez repetições por operação em CSV. Os resultados de memória devem ser medidos separadamente no mesmo ambiente; nenhum valor é estimado ou preenchido automaticamente.
+Os procedimentos detalhados estão descritos em [Metodologia](docs/metodologia.md).
+
+Para executar os benchmarks após a aprovação dos testes funcionais, use `python3 benchmarks/scripts/benchmark.py` na raiz. O script compila os executáveis específicos de benchmark, gera datasets determinísticos de 1.000, 5.000, 10.000 e 50.000 chamados e registra pelo menos dez repetições por operação em CSV. Os resultados de memória devem ser medidos separadamente no mesmo ambiente; nenhum valor é estimado ou preenchido automaticamente.
 
 ## 8. Resultados Esperados
 

@@ -26,11 +26,15 @@ def main() -> None:
         raise FileNotFoundError(exe)
     saida = executar(exe, "8\n -1\n0\n")
     assert "ID inválido" in saida or "ID invalido" in saida, saida
-    saida = executar(exe, "1\nSolicitante parcial\n")
-    assert "Entrada encerrada" in saida or "Entrada encerrada." in saida or "Finalizando" in saida, saida
-    saida = executar(exe, "1\n" + "X" * 110 + "\n0\n")
+    saida = executar(exe, "8\\nabc\\n0\\n")
+    assert "ID inválido" in saida or "ID invalido" in saida, saida
+    saida = executar(exe, "1\\n" + "X" * 95 + "\\nTitulo\\nDescricao\\n0\\n")
+    assert "Chamado cadastrado" in saida, saida
+    saida = executar(exe, "1\\n" + "X" * 110 + "\\n0\\n")
     assert "Chamado cadastrado" not in saida, saida
     print(f"Testes de interface {sys.argv[1]} aprovados.")
 
 if __name__ == "__main__":
-    main()
+    main()    saida = executar(exe, "1\\nSolicitante parcial\\n")
+    assert "Entrada encerrada" in saida or "Finalizando" in saida, saida
+
