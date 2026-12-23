@@ -74,7 +74,8 @@ sistema-chamados-c-rust/
 ├── c/
 │   ├── include/
 │   ├── src/
-│   └── tests/
+│   ├── tests/
+│   └── Makefile
 │
 ├── rust/
 │   ├── Cargo.toml
@@ -111,6 +112,12 @@ A comparação será realizada utilizando as duas implementações do sistema, c
 | Complexidade de implementação | Organização, quantidade de código, tratamento de erros e dificuldades encontradas durante o desenvolvimento. |
 
 Os experimentos utilizarão conjuntos de dados equivalentes e condições de execução padronizadas, buscando garantir uma comparação consistente.
+
+Antes dos benchmarks, execute os testes funcionais das duas versões:
+- C: `cd c && make test` (ou `make debug` para executar sob sanitizadores).
+- Rust: `cd rust && cargo test --all-targets` e `cargo clippy --all-targets`.
+
+O fluxo de integração contínua executa a compilação e os testes C e Rust em alterações relevantes.
 
 Os procedimentos detalhados estão descritos em [Metodologia](docs/metodologia.md).
 
