@@ -1,14 +1,14 @@
-use sistema_chamados_rust::chamado::{Categoria, Prioridade, Status};
+use sistema_chamados_rust::chamado::{Categoria, Prioridade, Status, Chamado};
 use sistema_chamados_rust::gerenciamento::Sistema;
 use sistema_chamados_rust::fila::Fila;
 use sistema_chamados_rust::hash::TabelaHash;
-use sistema_chamados_rust::chamado::Chamado;
 
 #[test]
 fn fila_respeita_fifo_e_vazio() {
     let mut fila = Fila::nova();
     assert_eq!(fila.desenfileirar(), None);
-    fila.enfileirar(10); fila.enfileirar(20);
+    fila.enfileirar(10);
+    fila.enfileirar(20);
     assert_eq!(fila.frente(), Some(10));
     assert_eq!(fila.desenfileirar(), Some(10));
     assert_eq!(fila.desenfileirar(), Some(20));
@@ -18,14 +18,15 @@ fn fila_respeita_fifo_e_vazio() {
 #[test]
 fn tabela_hash_insere_busca_colisao_e_remove() {
     let mut hash = TabelaHash::nova();
-    for id in 1..80 {
+    for id in 1..=200 {
         assert!(hash.inserir(Chamado::novo(id, id, "A", "T", "D")).is_ok());
     }
-    assert_eq!(hash.tamanho(), 79);
+    assert_eq!(hash.tamanho(), 200);
     assert!(hash.buscar(37).is_some());
     assert!(hash.inserir(Chamado::novo(37, 37, "B", "T", "D")).is_err());
     assert!(hash.remover(37).is_some());
     assert!(hash.buscar(37).is_none());
+    assert_eq!(hash.tamanho(), 199);
 }
 
 #[test]
@@ -33,8 +34,8 @@ fn fluxo_completo_e_ordenacao_de_prioridade() {
     let mut s = Sistema::novo();
     let a = s.cadastrar("Ana", "A", "D").unwrap();
     let b = s.cadastrar("Bia", "B", "D").unwrap();
-    s.triar_proximo(Categoria::Rede, Prioridade::Baixa);
-    s.triar_proximo(Categoria::Hardware, Prioridade::Critica);
+    assert_eq!(s.triar_proximo(Categoria::Rede, Prioridade::Baixa), Some(a));
+    assert_eq!(s.triar_proximo(Categoria::Hardware, Prioridade::Critica), Some(b));
     assert_eq!(s.listar_pendentes_por_prioridade()[0].id, b);
     assert_eq!(s.iniciar_atendimento(), Some(b));
     assert_eq!(s.buscar(b).unwrap().status, Status::EmAtendimento);
@@ -52,8 +53,6 @@ fn prioridade_alterada_reorganiza_heap_e_desfazer_restaura() {
     s.triar_proximo(Categoria::Rede, Prioridade::Alta);
     assert!(s.alterar_prioridade(a, Prioridade::Critica));
     assert_eq!(s.iniciar_atendimento(), Some(a));
-    // A alteração foi aplicada antes do atendimento; o desfazer administrativo
-    // é testado isoladamente abaixo, em outro sistema.
     assert_eq!(s.buscar(b).unwrap().status, Status::Pendente);
 
     let mut s2 = Sistema::novo();
@@ -63,6 +62,36 @@ fn prioridade_alterada_reorganiza_heap_e_desfazer_restaura() {
     assert!(s2.desfazer());
     assert_eq!(s2.buscar(id).unwrap().prioridade, Prioridade::Baixa);
     assert!(s2.buscar(id).unwrap().historico.tamanho() >= 4);
+}
+
+#[test]
+fn desfazer_descarta_acao_obsoleta_sem_bloquear_anteriores() {
+    let mut s = Sistema::novo();
+    let id_a = s.cadastrar("Ana", "A", "D").unwrap();
+    let id_b = s.cadastrar("Bia", "B", "D").unwrap();
+    s.triar_proximo(Categoria::Rede, Prioridade::Baixa);
+    s.triar_proximo(Categoria::Software, Prioridade::Media);
+
+    assert!(s.alterar_categoria(id_a, Categoria::Hardware));
+    assert!(s.alterar_categoria(id_b, Categoria::Acesso));
+    // A ação mais recente fica obsoleta quando B começa o atendimento.
+    assert_eq!(s.iniciar_atendimento(), Some(id_b));
+    // O primeiro desfazer descarta a ação obsoleta de B e reverte a de A.
+    assert!(s.desfazer());
+    assert_eq!(s.buscar(id_a).unwrap().categoria, Categoria::Rede);
+    assert_eq!(s.buscar(id_b).unwrap().categoria, Categoria::Acesso);
+    assert!(!s.desfazer());
+}
+
+#[test]
+fn empate_de_prioridade_respeita_ordem_de_chegada() {
+    let mut s = Sistema::novo();
+    let primeiro = s.cadastrar("A", "1", "D").unwrap();
+    let segundo = s.cadastrar("B", "2", "D").unwrap();
+    s.triar_proximo(Categoria::Rede, Prioridade::Alta);
+    s.triar_proximo(Categoria::Rede, Prioridade::Alta);
+    assert_eq!(s.iniciar_atendimento(), Some(primeiro));
+    assert_eq!(s.iniciar_atendimento(), Some(segundo));
 }
 
 #[test]
