@@ -18,6 +18,8 @@ def executar(exe: Path, entrada: str) -> str:
         [str(exe)],
         input=entrada,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         timeout=15,
     )
