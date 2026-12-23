@@ -69,7 +69,7 @@ impl Sistema {
             "Triagem concluída: categoria {}, prioridade {}.",
             chamado.categoria_nome(), chamado.prioridade_nome()
         ));
-        self.fila_triagem.desenfileirar();
+        let _ = self.fila_triagem.desenfileirar();
         Some(id)
     }
 
@@ -126,7 +126,7 @@ impl Sistema {
                     self.registros.buscar(*id).is_some_and(|c| c.status == Status::Pendente && c.prioridade == *nova),
             };
 
-            self.pilha_alteracoes.desempilhar();
+            let _ = self.pilha_alteracoes.desempilhar();
             if !reversivel {
                 continue;
             }
