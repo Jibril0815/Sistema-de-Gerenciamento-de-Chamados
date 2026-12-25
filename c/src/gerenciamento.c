@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <ctype.h>
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,7 +15,7 @@ const char *status_nome(Status v) {
         "Concluido"
     };
 
-    return v <= STATUS_CONCLUIDO ? n[v] : "Desconhecido";
+    return v >= STATUS_TRIAGEM && v <= STATUS_CONCLUIDO ? n[(unsigned) v] : "Desconhecido";
 }
 
 const char *prioridade_nome(Prioridade v) {
@@ -25,7 +26,7 @@ const char *prioridade_nome(Prioridade v) {
         "Critica"
     };
 
-    return v <= PRIORIDADE_CRITICA ? n[v] : "Desconhecida";
+    return v >= PRIORIDADE_BAIXA && v <= PRIORIDADE_CRITICA ? n[(unsigned) v] : "Desconhecida";
 }
 
 const char *categoria_nome(Categoria v) {
@@ -37,7 +38,19 @@ const char *categoria_nome(Categoria v) {
         "Outros"
     };
 
-    return v <= CAT_OUTROS ? n[v] : "Desconhecida";
+    return v >= CAT_HARDWARE && v <= CAT_OUTROS ? n[(unsigned) v] : "Desconhecida";
+}
+
+static bool texto_valido(const char *texto, size_t limite) {
+    if (!texto || !*texto || strlen(texto) >= limite) {
+        return false;
+    }
+    for (const unsigned char *p = (const unsigned char *) texto; *p; p++) {
+        if (!isspace(*p)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void sistema_inicializar(Sistema *s) {
@@ -62,7 +75,10 @@ void sistema_destruir(Sistema *s) {
 
 Chamado *sistema_cadastrar(Sistema *s, const char *sol, const char *tit, const char *desc) {
     // Valida textos vazios e evita ultrapassar o limite do tipo uint64_t.
-    if (!sol || !tit || !desc || !*sol || !*tit || !*desc || s->proximo_id == UINT64_MAX) {
+    if (!texto_valido(sol, sizeof ((Chamado *) 0)->solicitante)
+        || !texto_valido(tit, sizeof ((Chamado *) 0)->titulo)
+        || !texto_valido(desc, sizeof ((Chamado *) 0)->descricao)
+        || s->proximo_id == UINT64_MAX || s->proxima_ordem == UINT64_MAX) {
         return NULL;
     }
 
@@ -81,17 +97,17 @@ Chamado *sistema_cadastrar(Sistema *s, const char *sol, const char *tit, const c
     c->prioridade = PRIORIDADE_BAIXA;
     c->categoria = CAT_OUTROS;
 
-    // O chamado precisa entrar no historico e na fila de triagem.
+    // Prepara o historico e registra o chamado na hash antes de alterar a fila.
+    // Assim, uma falha ao enfileirar pode ser revertida sem remover outro chamado.
     if (!historico_adicionar(c, "Chamado cadastrado")
-        || !fila_enfileirar(&s->triagem, c)) {
+        || !hash_inserir(&s->registros, c)) {
         historico_destruir(c);
         free(c);
         return NULL;
     }
 
-    // Tambem registra o chamado na tabela hash para consultas por ID.
-    if (!hash_inserir(&s->registros, c)) {
-        (void) fila_desenfileirar(&s->triagem);
+    if (!fila_enfileirar(&s->triagem, c)) {
+        (void) hash_remover(&s->registros, c->id);
         historico_destruir(c);
         free(c);
         return NULL;
@@ -104,7 +120,8 @@ Chamado *sistema_cadastrar(Sistema *s, const char *sol, const char *tit, const c
 
 bool sistema_triar_proximo(Sistema *s, Categoria cat, Prioridade pr) {
     // Enumera somente categorias e prioridades que existem no sistema.
-    if (cat > CAT_OUTROS || pr > PRIORIDADE_CRITICA) {
+    if (cat < CAT_HARDWARE || cat > CAT_OUTROS
+        || pr < PRIORIDADE_BAIXA || pr > PRIORIDADE_CRITICA) {
         return false;
     }
 
@@ -187,14 +204,14 @@ static bool alterar(Sistema *s, uint64_t id, bool cat, int valor) {
             return false;
         }
         if (c->categoria == (Categoria) valor) {
-            return true;
+            return false;
         }
     } else {
         if (valor < 0 || valor > PRIORIDADE_CRITICA) {
             return false;
         }
         if (c->prioridade == (Prioridade) valor) {
-            return true;
+            return false;
         }
     }
 

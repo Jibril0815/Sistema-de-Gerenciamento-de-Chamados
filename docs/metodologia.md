@@ -110,7 +110,7 @@ Os dados deverão apresentar características equivalentes, incluindo distribui�
 
 Cada cenário de teste deverá ser executado pelo menos 10 vezes em cada linguagem.
 
-Os resultados serão registrados para posterior análise.
+Os resultados serão registrados para posterior análise. O executável de benchmark de cada linguagem prepara os dados antes da região cronometrada e mede separadamente cadastro, triagem/heap, busca por identificador, atualização de prioridade, início de atendimento, conclusão e inserção/remoção isoladas na tabela hash. Para evitar que a operação de atualização, que reconstrói/reordena o heap, transforme o cenário de 50.000 registros em centenas de milhões de atualizações, são medidas até 100 atualizações por repetição; o resumo apresenta o tempo médio por atualização e informa a quantidade da amostra.
 
 Sempre que possível, serão utilizadas as seguintes medidas:
 
@@ -125,6 +125,10 @@ A utilização de múltiplas execuções permitirá reduzir a influência de var
 ## 7. Registro dos Resultados
 
 Os resultados serão organizados em tabelas e gráficos para facilitar a comparação.
+
+O script `benchmarks/scripts/benchmark.py` gera datasets determinísticos compartilhados entre as versões, executa no mínimo dez repetições por operação e tamanho e grava `benchmark_raw.csv` e `benchmark_resumo.csv`. Os tempos são registrados em nanossegundos usando relógio monotônico (CLOCK_MONOTONIC no Linux e QueryPerformanceCounter no Windows em C; Instant em Rust), com média, mediana, mínimo e máximo por operação. A atualização de prioridade mede até 100 alterações por repetição e reporta o tempo médio por alteração, pois a implementação reordena/reconstrói o heap após cada mudança. A inserção e a remoção hash são medidas em uma tabela isolada, com a criação dos registros fora da região cronometrada.
+
+A memória é monitorada com `psutil`, por amostragem do RSS do processo em intervalos de 1 ms. O pico amostrado por linguagem e tamanho é gravado em `benchmark_memoria.csv`; picos muito breves podem não ser capturados. Instale a dependência com `python -m pip install -r benchmarks/requirements.txt`. Não inserir estimativas nem valores não medidos.
 
 As informações registradas deverão incluir:
 
@@ -157,6 +161,6 @@ A análise deverá considerar que um resultado de desempenho isolado não é suf
 
 Os resultados serão válidos dentro das condições específicas do ambiente de testes e das implementações desenvolvidas.
 
-Diferenças de compiladores, configurações de otimização, hardware e sistema operacional poderão influenciar os resultados.
+As duas versões usam a mesma tabela hash com 1.021 baldes, encadeamento separado e índice por identificador módulo 1.021. O C é compilado com -O2 e o Rust utiliza opt-level=2 em release. Diferenças de compiladores, hardware e sistema operacional ainda poderão influenciar os resultados.
 
 Além disso, a comparação será limitada ao sistema e às estruturas de dados definidos neste trabalho, não representando necessariamente o desempenho geral das linguagens C e Rust em outros cenários.

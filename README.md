@@ -74,7 +74,8 @@ sistema-chamados-c-rust/
 ├── c/
 │   ├── include/
 │   ├── src/
-│   └── tests/
+│   ├── tests/
+│   └── Makefile
 │
 ├── rust/
 │   ├── Cargo.toml
@@ -112,7 +113,15 @@ A comparação será realizada utilizando as duas implementações do sistema, c
 
 Os experimentos utilizarão conjuntos de dados equivalentes e condições de execução padronizadas, buscando garantir uma comparação consistente.
 
+Antes dos benchmarks, execute os testes funcionais das duas versões:
+- C: `cd c && make test` (ou `make debug` para executar sob sanitizadores).
+- Rust: `cd rust && cargo test --all-targets` e `cargo clippy --all-targets`.
+
+O fluxo de integração contínua executa compilação, testes unitários e testes de interface em Linux e Windows. Em Linux, também executa os testes C com AddressSanitizer e UndefinedBehaviorSanitizer.
+
 Os procedimentos detalhados estão descritos em [Metodologia](docs/metodologia.md).
+
+Para executar os benchmarks após a aprovação dos testes funcionais, instale `python -m pip install -r benchmarks/requirements.txt` e execute `python benchmarks/scripts/benchmark.py` na raiz. O script compila os executáveis específicos de benchmark, gera datasets determinísticos de 1.000, 5.000, 10.000 e 50.000 chamados e registra pelo menos dez repetições por operação em CSV. O script registra o pico amostrado de RSS com psutil, além dos tempos; picos muito breves podem não ser capturados. Nenhum valor é estimado ou preenchido automaticamente.
 
 ## 8. Resultados Esperados
 

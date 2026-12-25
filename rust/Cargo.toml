@@ -2,3 +2,7 @@
 name = "sistema-chamados-rust"
 version = "0.1.0"
 edition = "2021"
+
+[profile.release]
+# Mantém o nível de otimização equivalente ao -O2 usado no Makefile C.
+opt-level = 2

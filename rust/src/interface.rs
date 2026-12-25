@@ -2,16 +2,21 @@ use crate::gerenciamento::Sistema;
 use crate::chamado::{Status, Prioridade, Categoria, Chamado};
 use std::io::{self, Write};
 
+fn normalizar_linha(mut entrada: String) -> String {
+    if entrada.ends_with('\n') { entrada.pop(); }
+    if entrada.ends_with('\r') { entrada.pop(); }
+    entrada
+}
 fn ler_linha(prompt: &str) -> Option<String> {
     print!("{prompt}");
     io::stdout().flush().ok()?;
     let mut entrada = String::new();
     if io::stdin().read_line(&mut entrada).ok()? == 0 { return None; }
-    Some(entrada.trim().to_owned())
+    Some(normalizar_linha(entrada))
 }
-fn ler_u64(prompt: &str) -> Option<u64> { ler_linha(prompt)?.parse().ok() }
+fn ler_u64(prompt: &str) -> Option<u64> { ler_linha(prompt)?.trim().parse().ok() }
 fn ler_escolha(prompt: &str, max: u32) -> Option<u32> {
-    let valor: u32 = ler_linha(prompt)?.parse().ok()?;
+    let valor: u32 = ler_linha(prompt)?.trim().parse().ok()?;
     (valor <= max).then_some(valor)
 }
 fn ler_categoria() -> Option<Categoria> {
@@ -54,13 +59,25 @@ pub fn interface_executar(sistema: &mut Sistema) {
 12 Desfazer alteração
 13 Listar todos
 0 Sair");
-        let Some(opcao) = ler_escolha("Opção: ", 13) else { println!("Entrada inválida."); continue; };
+        // Separa fim de entrada de uma opção digitada incorretamente.
+        let Some(texto) = ler_linha("Opção: ") else {
+            println!("Entrada encerrada. Finalizando sistema...");
+            break;
+        };
+        let Ok(opcao) = texto.trim().parse::<u32>() else {
+            println!("Entrada inválida.");
+            continue;
+        };
+        if opcao > 13 {
+            println!("Opção inválida.");
+            continue;
+        }
         match opcao {
             0 => { println!("Encerrando sistema..."); break; }
             1 => {
-                let Some(nome) = ler_linha("Solicitante: ") else { break; };
-                let Some(titulo) = ler_linha("Título: ") else { break; };
-                let Some(descricao) = ler_linha("Descrição: ") else { break; };
+                let Some(nome) = ler_linha("Solicitante: ") else { println!("Entrada encerrada. Finalizando sistema..."); break; };
+                let Some(titulo) = ler_linha("Título: ") else { println!("Entrada encerrada. Finalizando sistema..."); break; };
+                let Some(descricao) = ler_linha("Descrição: ") else { println!("Entrada encerrada. Finalizando sistema..."); break; };
                 match sistema.cadastrar(&nome, &titulo, &descricao) {
                     Some(id) => println!("Chamado cadastrado. ID: {id}"),
                     None => println!("Dados inválidos ou limite de identificadores atingido."),
@@ -116,7 +133,18 @@ pub fn interface_executar(sistema: &mut Sistema) {
             },
             12 => if sistema.desfazer() { println!("Última alteração administrativa desfeita."); } else { println!("Não há alteração reversível."); },
             13 => exibir_lista(sistema.listar_todos(), "Todos os chamados"),
-            _ => println!("Opção inválida."),
+            _ => unreachable!(),
         }
+    }
+}
+
+
+#[cfg(test)]
+mod testes_interface {
+    use super::normalizar_linha;
+    #[test]
+    fn preserva_espacos_e_remove_terminador() {
+        assert_eq!(normalizar_linha("  Ana  \n".to_owned()), "  Ana  ");
+        assert_eq!(normalizar_linha("  Ana  \r\n".to_owned()), "  Ana  ");
     }
 }

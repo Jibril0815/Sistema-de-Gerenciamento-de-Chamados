@@ -14,12 +14,22 @@ pub struct Sistema {
 
 impl Sistema {
     pub fn novo() -> Self {
-        Self { fila_triagem: Fila::nova(), heap_prioridade: HeapPrioridade::novo(),
-            registros: TabelaHash::nova(), pilha_alteracoes: Pilha::nova(), proximo_id: 1 }
+        Self {
+            fila_triagem: Fila::nova(),
+            heap_prioridade: HeapPrioridade::novo(),
+            registros: TabelaHash::nova(),
+            pilha_alteracoes: Pilha::nova(),
+            proximo_id: 1,
+        }
     }
 
     pub fn cadastrar(&mut self, solicitante: &str, titulo: &str, descricao: &str) -> Option<u64> {
-        if solicitante.trim().is_empty() || titulo.trim().is_empty() || descricao.trim().is_empty() { return None; }
+        // Os limites em bytes correspondem aos buffers fixos da versão C,
+        // evitando truncamento e mantendo as duas implementações equivalentes.
+        if solicitante.trim_matches(|c: char| c.is_ascii_whitespace()).is_empty() || titulo.trim_matches(|c: char| c.is_ascii_whitespace()).is_empty() || descricao.trim_matches(|c: char| c.is_ascii_whitespace()).is_empty()
+            || solicitante.len() >= 96 || titulo.len() >= 128 || descricao.len() >= 512 {
+            return None;
+        }
         let id = self.proximo_id;
         let proximo = id.checked_add(1)?;
         let mut chamado = Chamado::novo(id, id, solicitante, titulo, descricao);
@@ -31,21 +41,46 @@ impl Sistema {
     }
 
     pub fn triar_proximo(&mut self, categoria: Categoria, prioridade: Prioridade) -> Option<u64> {
-        let id = self.fila_triagem.desenfileirar()?;
+        // Primeiro valida a frente da fila. Não remova o ID antes de confirmar
+        // que o registro existe, está no estado correto e entrou no heap.
+        let id = self.fila_triagem.frente()?;
+        let chamado = self.registros.buscar(id)?;
+        if chamado.status != Status::AguardandoTriagem {
+            return None;
+        }
+
+        {
+            let chamado = self.registros.buscar_mut(id)?;
+            chamado.status = Status::Pendente;
+            chamado.categoria = categoria;
+            chamado.prioridade = prioridade;
+        }
+
+        if !self.heap_prioridade.inserir(id, &self.registros) {
+            let chamado = self.registros.buscar_mut(id)?;
+            chamado.status = Status::AguardandoTriagem;
+            chamado.categoria = Categoria::Outros;
+            chamado.prioridade = Prioridade::Baixa;
+            return None;
+        }
+
         let chamado = self.registros.buscar_mut(id)?;
-        if chamado.status != Status::AguardandoTriagem { return None; }
-        chamado.status = Status::Pendente;
-        chamado.categoria = categoria;
-        chamado.prioridade = prioridade;
-        chamado.historico.adicionar(format!("Triagem concluída: categoria {}, prioridade {}.", chamado.categoria_nome(), chamado.prioridade_nome()));
-        self.heap_prioridade.inserir(id, &self.registros);
+        chamado.historico.adicionar(format!(
+            "Triagem concluída: categoria {}, prioridade {}.",
+            chamado.categoria_nome(), chamado.prioridade_nome()
+        ));
+        let _ = self.fila_triagem.desenfileirar();
         Some(id)
     }
 
     pub fn iniciar_atendimento(&mut self) -> Option<u64> {
-        let id = self.heap_prioridade.extrair_maximo()?;
+        // Valida o registro antes de retirar a entrada do heap.
+        let id = self.heap_prioridade.maximo()?;
+        if self.registros.buscar(id)?.status != Status::Pendente {
+            return None;
+        }
+        self.heap_prioridade.extrair_maximo()?;
         let chamado = self.registros.buscar_mut(id)?;
-        if chamado.status != Status::Pendente { return None; }
         chamado.status = Status::EmAtendimento;
         chamado.historico.adicionar("Atendimento iniciado.");
         Some(id)
@@ -81,25 +116,37 @@ impl Sistema {
     }
 
     pub fn desfazer(&mut self) -> bool {
-        // Só remove a ação da pilha depois de confirmar que ela ainda pode ser revertida.
-        let Some(acao) = self.pilha_alteracoes.topo().cloned() else { return false; };
-        match acao {
-            Alteracao::Categoria { id, anterior, nova } => {
-                let Some(c) = self.registros.buscar_mut(id) else { return false; };
-                if c.status != Status::Pendente || c.categoria != nova { return false; }
-                c.categoria = anterior;
-                c.historico.adicionar(format!("Desfeito: categoria restaurada para {}.", nome_categoria(anterior)));
+        // Alterações de chamados que já saíram do estado Pendente deixam de
+        // ser reversíveis. Descarte-as para que não bloqueiem ações anteriores.
+        while let Some(acao) = self.pilha_alteracoes.topo().cloned() {
+            let reversivel = match &acao {
+                Alteracao::Categoria { id, nova, .. } =>
+                    self.registros.buscar(*id).is_some_and(|c| c.status == Status::Pendente && c.categoria == *nova),
+                Alteracao::Prioridade { id, nova, .. } =>
+                    self.registros.buscar(*id).is_some_and(|c| c.status == Status::Pendente && c.prioridade == *nova),
+            };
+
+            let _ = self.pilha_alteracoes.desempilhar();
+            if !reversivel {
+                continue;
             }
-            Alteracao::Prioridade { id, anterior, nova } => {
-                let Some(c) = self.registros.buscar_mut(id) else { return false; };
-                if c.status != Status::Pendente || c.prioridade != nova { return false; }
-                c.prioridade = anterior;
-                c.historico.adicionar(format!("Desfeito: prioridade restaurada para {}.", nome_prioridade(anterior)));
-                self.heap_prioridade.reconstruir(&self.registros);
+
+            match acao {
+                Alteracao::Categoria { id, anterior, .. } => {
+                    let Some(c) = self.registros.buscar_mut(id) else { continue; };
+                    c.categoria = anterior;
+                    c.historico.adicionar(format!("Desfeito: categoria restaurada para {}.", nome_categoria(anterior)));
+                }
+                Alteracao::Prioridade { id, anterior, .. } => {
+                    let Some(c) = self.registros.buscar_mut(id) else { continue; };
+                    c.prioridade = anterior;
+                    c.historico.adicionar(format!("Desfeito: prioridade restaurada para {}.", nome_prioridade(anterior)));
+                    self.heap_prioridade.reconstruir(&self.registros);
+                }
             }
+            return true;
         }
-        self.pilha_alteracoes.desempilhar();
-        true
+        false
     }
 
     pub fn buscar(&self, id: u64) -> Option<&Chamado> { self.registros.buscar(id) }
